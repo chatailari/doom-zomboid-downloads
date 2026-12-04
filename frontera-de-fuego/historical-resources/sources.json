@@ -1,0 +1,134 @@
+{
+  "schema": 1,
+  "status": "research_reference_only",
+  "regions": [
+    {
+      "id": "santiago",
+      "anchor": "Cerro Santa Lucía",
+      "lat": -33.43933,
+      "lon": -70.64338,
+      "source": "https://www.urbatorio.cl/nodo/SCL-MN-327"
+    },
+    {
+      "id": "tucapel",
+      "anchor": "Cañete (referencia regional actual)",
+      "lat": -37.797499,
+      "lon": -73.391388,
+      "source": "https://climatologia.meteochile.gob.cl/application/informacion/fichaDeEstacion/370063"
+    },
+    {
+      "id": "mariguenu",
+      "anchor": "Lota (referencia regional actual)",
+      "lat": -37.091944,
+      "lon": -73.154722,
+      "source": "https://climatologia.meteochile.gob.cl/application/informacion/fichaDeEstacion/370003"
+    },
+    {
+      "id": "mataquito",
+      "anchor": "Hualañé (referencia regional actual)",
+      "lat": -34.967499,
+      "lon": -71.831666,
+      "source": "https://climatologia.meteochile.gob.cl/application/informacion/fichaDeEstacion/340028"
+    },
+    {
+      "id": "curalaba",
+      "anchor": "Lumaco (referencia regional actual)",
+      "lat": -38.16389,
+      "lon": -72.904,
+      "source": "https://www.bcn.cl/leychile/Navegar?idNorma=1222763&idParte=&idVersion=2026-03-31"
+    }
+  ],
+  "dem": {
+    "source": "https://copernicus-dem-30m.s3.amazonaws.com/readme.html",
+    "license": "https://dataspace.copernicus.eu/explore-data/data-collections/copernicus-contributing-missions/collections-description/COP-DEM",
+    "attribution": "produced using Copernicus WorldDEM-30 © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018 provided under COPERNICUS by the European Union and ESA; all rights reserved.",
+    "half_extent_degrees": 0.012,
+    "output_pixels": 128,
+    "limitations": "DSM moderno 2011–2015, puede incluir edificios y vegetación; no equivale al terreno de 1541–1598. Centros regionales actuales, no ubicación exacta de las batallas."
+  },
+  "museum": [
+    {
+      "id": 22348,
+      "reference": "Guantelete izquierdo, posiblemente español, 1560",
+      "source": "https://www.metmuseum.org/art/collection/search/22348"
+    },
+    {
+      "id": 23311,
+      "reference": "Protección de hombro, posiblemente española, 1560",
+      "source": "https://www.metmuseum.org/art/collection/search/23311"
+    },
+    {
+      "id": 22361,
+      "reference": "Espada ropera italiana, 1550–60, referencia europea comparativa",
+      "source": "https://www.metmuseum.org/art/collection/search/22361"
+    }
+  ],
+  "bibliography": [
+    {
+      "topic": "Santiago",
+      "url": "https://www.memoriachilena.gob.cl/602/w3-article-634.html",
+      "use": "Evento 1541"
+    },
+    {
+      "topic": "Plano",
+      "url": "https://www.memoriachilena.gob.cl/602/w3-article-99478.html",
+      "use": "Croquis retrospectivo 1552–1575, no trasladar a 1541"
+    },
+    {
+      "topic": "Plano",
+      "url": "https://www.memoriachilena.gob.cl/602/w3-article-67619.html",
+      "use": "Vista de 1646, no trasladar al XVI"
+    },
+    {
+      "topic": "Crónicas",
+      "url": "https://www.memoriachilena.gob.cl/602/w3-article-576.html",
+      "use": "Contrastar relatos y sesgos"
+    },
+    {
+      "topic": "Tucapel",
+      "url": "https://www.memoriachilena.gob.cl/602/w3-article-95492.html",
+      "use": "Diciembre 1553"
+    },
+    {
+      "topic": "Marigüeñu",
+      "url": "https://www.memoriachilena.gob.cl/602/w3-article-95491.html",
+      "use": "Febrero 1554"
+    },
+    {
+      "topic": "Mataquito",
+      "url": "https://www.memoriachilena.gob.cl/602/w3-article-95496.html",
+      "use": "Abril 1557; fecha diaria discutida"
+    },
+    {
+      "topic": "Guerra de Arauco",
+      "url": "https://www.memoriachilena.gob.cl/602/w3-article-691.html",
+      "use": "Contexto y cronología"
+    },
+    {
+      "topic": "Colección Mapuche",
+      "url": "https://museo.precolombino.cl/la-colecci%C3%B3n/coleccion-material/catalogo-razonado/catalogo-razonado-mapuche/",
+      "use": "141 objetos investigados; datación y derechos por pieza; no descargar fotos sin permiso"
+    },
+    {
+      "topic": "Vestimenta",
+      "url": "https://www.memoriachilena.gob.cl/602/w3-article-95489.html",
+      "use": "Terminología y evolución; no atribuir prendas decimonónicas a siglo XVI"
+    },
+    {
+      "topic": "Armamento",
+      "url": "https://www.museodetalca.gob.cl/colecciones/armas-de-la-conquista-espanola",
+      "use": "Categorías históricas, no afirmar uso de ejemplar específico en una batalla"
+    },
+    {
+      "topic": "Protecciones",
+      "url": "https://www.museodetalca.gob.cl/colecciones/armas-de-la-conquista-espanola/armas-blancas-y-defensivas-empleadas-en-la-conquista?_noredirect=1",
+      "use": "Espaldares del XVIII no admisibles como modelo certificado del XVI"
+    },
+    {
+      "topic": "Cartografía",
+      "url": "https://www.ide.cl/",
+      "use": "Capas oficiales; verificar licencia individual"
+    }
+  ],
+  "asset_policy": "References only; no model approved. Museum public-domain images are comparative sources, not evidence of use in Chile. No automatic asset admission."
+}
