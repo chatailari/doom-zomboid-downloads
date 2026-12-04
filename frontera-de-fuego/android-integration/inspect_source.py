@@ -43,3 +43,13 @@ report={'manifest_sha256':hashlib.sha256(manifest.read_bytes()).hexdigest(),
         'assets_count':sum(p.is_file() for p in (root/'app/src/main/assets').rglob('*')),
         'scope':'structure only; no compile, signing, publishing or secret access'}
 print(json.dumps(report,ensure_ascii=False,indent=2))
+
+# The archive is already public, but expose only the bounded menu region after checking its exact hash.
+launcher=root/'app/src/main/java/cl/nazaret/fronteradefuego/LauncherActivity.java'
+assert hashlib.sha256(launcher.read_bytes()).hexdigest()=='41ce6bcad5b3514153692f349c5a0149c8449fe4ba0608d99175042ef8dc0036'
+for i,line in enumerate(launcher.read_text(encoding='utf-8').splitlines(),1):
+    if 58<=i<=150:
+        if re.search(r'(?i)(password|secret|token|private.key|api.key|credential)',line):
+            print(f'{i}: [redacted]')
+        else:
+            print(f'{i}: {line}')
