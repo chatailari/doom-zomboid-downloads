@@ -1,0 +1,7 @@
+import test from 'node:test';import assert from 'node:assert/strict';import {scenarioBattle,HISTORICAL_SCENARIOS,scenarioLabels,canUseHistoricalAsset,ASSET_POLICY} from './historical_scenarios.mjs';import {blocked,nextWaypoint,step} from './engine.mjs';
+test('five distinct layouts',()=>assert.equal(new Set(HISTORICAL_SCENARIOS.map(x=>scenarioBattle('mapuche',x.id).map.join(''))).size,5));
+test('all spawns valid and connected for both sides',()=>{for(const x of HISTORICAL_SCENARIOS)for(const side of ['mapuche','espanol']){const s=scenarioBattle(side,x.id);assert.ok(s.map.every(r=>r.length===14));assert.ok(!blocked(s,s.x,s.y));for(const u of s.units){assert.ok(!blocked(s,u.x,u.y));assert.ok(nextWaypoint(s,u,s));}assert.equal(s.reconstruction,'schematic_fictional');}});
+test('each scene advances without invalid positions',()=>{for(const x of HISTORICAL_SCENARIOS){const s=scenarioBattle('mapuche',x.id);for(let i=0;i<100;i++)step(s,{},.05);assert.ok(s.units.every(u=>!blocked(s,u.x,u.y)));}});
+test('unknown scene rejected',()=>assert.throws(()=>scenarioBattle('mapuche','fake')));
+test('central Chile label preserved',()=>assert.match(scenarioLabels('santiago').mapuche,/Chile central/));
+test('unreviewed and modern assets refused',()=>{assert.equal(canUseHistoricalAsset({id:'rifle_moderno',sha256:'x'},1553,'Arauco'),false);assert.equal(canUseHistoricalAsset({id:'arcabuz',sha256:'x'},1553,'Arauco'),false);assert.equal(ASSET_POLICY.approvedAssets.length,0);});
