@@ -17,6 +17,14 @@ with sync_playwright() as p:
         after=page.locator('#hud').inner_text()
         assert 'referencia moderna' in after
         page.locator('#reset').click()
+    page.locator('#weather').select_option('rain')
+    page.wait_for_function("document.querySelector('#hud').textContent.includes('Lluvia simulado')")
+    page.locator('#hour').evaluate("(e)=>{e.value='0';e.dispatchEvent(new Event('input'))}")
+    page.wait_for_function("document.querySelector('#hud').textContent.includes('0:00 solar')")
+    page.screenshot(path=str(root/'rain_night.png'))
+    page.locator('#weather').select_option('clear')
+    page.locator('#hour').evaluate("(e)=>{e.value='12';e.dispatchEvent(new Event('input'))}")
+    page.wait_for_function("document.querySelector('#hud').textContent.includes('12:00 solar')")
     page.screenshot(path=str(root/'preview.png'))
     assert not errors,errors
     browser.close()
