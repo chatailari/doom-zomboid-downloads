@@ -41,6 +41,16 @@ jobs:
           set -euo pipefail
           (cd "$RUNNER_TEMP/frontera-original" && python3 scripts/test_updater_security.py)
           python3 frontera-de-fuego/android-integration/patch_android.py "$RUNNER_TEMP/frontera-original" "$GITHUB_WORKSPACE"
+          # Update only historical version expectations in the extracted test copy.
+          python3 - <<'PY'
+          import os,pathlib
+          root=pathlib.Path(os.environ['RUNNER_TEMP'])/'frontera-original'
+          for name in ('verify_source.py','test_updater_security.py'):
+              p=root/'scripts'/name
+              s=p.read_text(encoding='utf-8')
+              s=s.replace("versionCode 7","versionCode 60").replace("versionName '0.1.6'","versionName '0.6.0'")
+              p.write_text(s,encoding='utf-8')
+          PY
           (cd "$RUNNER_TEMP/frontera-original" && python3 scripts/test_updater_security.py)
       - uses: actions/setup-java@v4
         with:
