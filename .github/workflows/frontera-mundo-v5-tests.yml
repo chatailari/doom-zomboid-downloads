@@ -22,6 +22,8 @@ jobs:
           node-version: '22'
       - name: Validar la historia, la economía anterior y el mundo nuevo
         run: node --test frontera-de-fuego/estrategia-v5/test_story.mjs frontera-de-fuego/estrategia-v5/test_settlement.mjs frontera-de-fuego/estrategia-v5/test_world.mjs
+      - name: Validar motor de batalla y rutas de soldados
+        run: node --test frontera-de-fuego/estrategia-v5/batalla/test_engine.mjs
       - name: Compilar HTML autocontenido
         run: python3 frontera-de-fuego/estrategia-v5/build_offline.py
       - name: Verificar compatibilidad, nombre de canal y HTML offline
