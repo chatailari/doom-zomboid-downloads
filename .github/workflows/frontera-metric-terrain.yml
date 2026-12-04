@@ -1,0 +1,35 @@
+name: Frontera metric terrain and biological dimensions
+on:
+  push:
+    branches: [feature/frontera-batalla-v06]
+    paths: ['frontera-de-fuego/historical-resources/biological_dimensions.json','frontera-de-fuego/historical-resources/metric_mesh.py','frontera-de-fuego/historical-resources/check_dimensions.py','.github/workflows/frontera-metric-terrain.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python frontera-de-fuego/historical-resources/check_dimensions.py
+      - uses: actions/download-artifact@v4
+        with:
+          name: frontera-historical-references
+          run-id: '47426452233'
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/historical-reference
+      - run: pip install rasterio==1.4.3 numpy==2.2.6
+      - run: python frontera-de-fuego/historical-resources/metric_mesh.py "$RUNNER_TEMP/historical-reference" "$RUNNER_TEMP/metric-meshes"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: frontera-metric-terrain-OBJ
+          path: ${{ runner.temp }}/metric-meshes/
+          if-no-files-found: error
+          retention-days: 30

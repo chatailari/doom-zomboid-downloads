@@ -1,0 +1,77 @@
+{
+  "schema": 1,
+  "units": "metres",
+  "status": "modern_biological_reference_only",
+  "measurements": [
+    {
+      "id": "araucaria",
+      "measure": "tree_height",
+      "stat": "maximum",
+      "value": 50,
+      "source": "https://simbio.mma.gob.cl/Especies/Details/6545"
+    },
+    {
+      "id": "lingue",
+      "measure": "tree_height",
+      "stat": "maximum",
+      "value": 30,
+      "source": "https://flora-arborea-chile.linnaeus.naturalis.nl/linnaeus_ng/app/views/species/nsr_taxon.php?cat=TAB_DESCRIPTION&id=122369"
+    },
+    {
+      "id": "peumo",
+      "measure": "tree_height",
+      "stat": "maximum_reported",
+      "value": 15,
+      "source": "https://bibliotecadigital.odepa.gob.cl/server/api/core/bitstreams/74bf36d6-9b11-4b3a-8e9f-9da3c4402218/content#page=142"
+    },
+    {
+      "id": "quillay",
+      "measure": "tree_height",
+      "stat": "sample_mean",
+      "value": 16.96,
+      "scope": "sampled natural forest in Biobio; not universal",
+      "source": "https://bibliotecadigital.infor.cl/entities/publication/e143f770-1bca-4300-bd79-fb4d799229d8"
+    },
+    {
+      "id": "pudu",
+      "measure": "shoulder_height",
+      "stat": "maximum_reported",
+      "value": 0.4,
+      "source": "https://simbio.mma.gob.cl/Especies/Details/4604"
+    },
+    {
+      "id": "monito_del_monte",
+      "measure": "total_length",
+      "stat": "range",
+      "min": 0.2,
+      "max": 0.25,
+      "source": "https://simbio.mma.gob.cl/Especies/Details/4508"
+    },
+    {
+      "id": "coipo",
+      "measure": "length_unspecified",
+      "stat": "mean",
+      "value": 0.52,
+      "scope": "source does not specify tail inclusion; not body height",
+      "source": "https://simbio.mma.gob.cl/Especies/Details/10684"
+    },
+    {
+      "id": "torcaza",
+      "measure": "total_length",
+      "stat": "range",
+      "min": 0.37,
+      "max": 0.385,
+      "source": "https://simbio.mma.gob.cl/Especies/Details/5044"
+    },
+    {
+      "id": "rayadito",
+      "measure": "total_length",
+      "stat": "range",
+      "min": 0.14,
+      "max": 0.15,
+      "source": "https://simbio.mma.gob.cl/Especies/VistaImpresion/4959",
+      "scope": "comparison to continental Aphrastura spinicauda"
+    }
+  ],
+  "rules": "Never equate body length to height; no max-to-mean conversion; historical presence, seasonal distribution, silhouettes and asset approval remain independent."
+}
