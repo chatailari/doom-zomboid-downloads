@@ -1,0 +1,13 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {createBattle,move,step,attack,visible} from './engine.mjs';
+test('two factions',()=>assert.notEqual(createBattle('mapuche').side,createBattle('espanol').side));
+test('invalid faction',()=>assert.throws(()=>createBattle('other')));
+test('wall collision',()=>{const s=createBattle();s.x=1.3;s.y=1.5;move(s,s,-.6,0);assert.equal(s.x,1.3)});
+test('movement',()=>{const s=createBattle();step(s,{forward:1},.05);assert.ok(s.x>2.5)});
+test('hit and cooldown',()=>{const s=createBattle();s.units=[{x:4.5,y:3.5,team:'enemy',hp:60,cool:0}];assert.ok(attack(s));assert.equal(s.units[0].hp,30);assert.equal(attack(s),false)});
+test('ally protected',()=>{const s=createBattle();s.units=[{x:4.5,y:3.5,team:'ally',hp:100,cool:0},{x:10,y:8,team:'enemy',hp:60,cool:0}];attack(s);assert.equal(s.units[0].hp,100)});
+test('victory',()=>{const s=createBattle();s.units=[{x:4.5,y:3.5,team:'enemy',hp:30,cool:0}];attack(s);assert.equal(s.status,'won')});
+test('defeat',()=>{const s=createBattle();s.hp=1;s.units=[{x:3.3,y:3.5,team:'enemy',hp:60,cool:0}];step(s,{},.05);assert.equal(s.status,'lost')});
+test('terminal state',()=>{const s=createBattle();s.status='won';step(s,{forward:1},.05);assert.equal(s.x,2.5)});
+test('occluded target',()=>assert.equal(visible(createBattle(),2.5,2.5,5.5,2.5),false));
