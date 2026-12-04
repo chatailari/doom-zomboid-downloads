@@ -1,0 +1,45 @@
+<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Frontera de Fuego · Terreno 3D</title><style>
+*{box-sizing:border-box}body{margin:0;background:#101b15;color:#eee3c8;font:14px system-ui,sans-serif}header{display:flex;align-items:center;justify-content:space-between;gap:6px;padding:8px;flex-wrap:wrap}h1{font:700 19px Georgia;margin:0}select,button{font:inherit;background:#304b35;color:#fff;border:1px solid #a98e60;border-radius:8px;padding:8px;min-height:40px;touch-action:none}#stage{position:relative;height:64svh;background:#849baf}canvas{width:100%;height:100%;display:block;touch-action:none}#hud{position:absolute;top:6px;left:6px;background:#102017dc;padding:8px;border-radius:8px;pointer-events:none;font-size:12px;white-space:pre-line}#controls{display:flex;justify-content:space-between;padding:6px;gap:6px;align-items:center}#pad{display:grid;grid-template-columns:repeat(3,44px);gap:3px}#turn{display:flex;gap:4px}p{margin:4px 8px;font-size:12px;color:#dbcba9}#error{color:#ffc0ac} @media(orientation:landscape) and (max-height:520px){#stage{height:63svh}button,select{min-height:30px;padding:4px 8px}header{padding:4px}#pad{grid-template-columns:repeat(3,36px)}}
+</style></head><body><header><h1>FRONTERA DE FUEGO · Laboratorio 3D</h1><select id="scene" aria-label="Terreno"></select><button id="reset">Reiniciar</button></header><div id="stage"><canvas id="gl"></canvas><div id="hud"></div></div><div id="controls"><div id="pad"><span></span><button data-k="w">▲</button><span></span><button data-k="a">◀</button><button data-k="s">▼</button><button data-k="d">▶</button></div><div id="turn"><button data-k="left">Girar ◀</button><button data-k="right">Girar ▶</button></div></div><p>Relieve moderno en metros. Árboles y animales: marcadores geométricos provisionales, no reconstrucción del siglo XVI. Desliza para mirar; WASD o controles táctiles para caminar.</p><p id="error" role="alert"></p><script>
+/*CORE*/
+/*DATA*/
+const el=id=>document.getElementById(id);
+try{
+const canvas=el('gl'),gl=canvas.getContext('webgl',{antialias:false,alpha:false});if(!gl)throw Error('WebGL no disponible');
+function shader(type,src){const sh=gl.createShader(type);gl.shaderSource(sh,src);gl.compileShader(sh);if(!gl.getShaderParameter(sh,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(sh));return sh}
+const pr=gl.createProgram();gl.attachShader(pr,shader(gl.VERTEX_SHADER,'attribute vec3 p;attribute vec3 c;uniform mat4 m;varying vec3 v;void main(){gl_Position=m*vec4(p,1.);v=c;}'));gl.attachShader(pr,shader(gl.FRAGMENT_SHADER,'precision mediump float;varying vec3 v;void main(){gl_FragColor=vec4(v,1.);}'));gl.linkProgram(pr);if(!gl.getProgramParameter(pr,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(pr));gl.useProgram(pr);gl.enable(gl.DEPTH_TEST);gl.clearColor(.53,.66,.75,1);
+const locP=gl.getAttribLocation(pr,'p'),locC=gl.getAttribLocation(pr,'c'),locM=gl.getUniformLocation(pr,'m');
+function buffer(data,usage){const b=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,b);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(data),usage);return b}
+function attrs(b){gl.bindBuffer(gl.ARRAY_BUFFER,b);gl.enableVertexAttribArray(locP);gl.enableVertexAttribArray(locC);gl.vertexAttribPointer(locP,3,gl.FLOAT,false,24,0);gl.vertexAttribPointer(locC,3,gl.FLOAT,false,24,12)}
+function mul(a,b){const o=new Float32Array(16);for(let j=0;j<4;j++)for(let i=0;i<4;i++)for(let k=0;k<4;k++)o[j*4+i]+=a[k*4+i]*b[j*4+k];return o}
+function camera(s,aspect){const f=1/Math.tan(Math.PI/6),n=.15,F=4500,P=[f/aspect,0,0,0,0,f,0,0,0,0,(F+n)/(n-F),-1,0,0,2*F*n/(n-F),0];
+const cy=Math.cos(s.yaw),sy=Math.sin(s.yaw),cp=Math.cos(s.pitch),sp=Math.sin(s.pitch);
+const r=[cy,0,sy],u=[-sy*sp,cp,cy*sp],b=[-sy*cp,-sp,cy*cp],dot=a=>a[0]*s.x+a[1]*s.y+a[2]*s.z;
+return mul(P,[r[0],u[0],b[0],0,r[1],u[1],b[1],0,r[2],u[2],b[2],0,-dot(r),-dot(u),-dot(b),1]);}
+let terrain,terrainBuffer,indices,objects,objectBuffer=buffer([],gl.DYNAMIC_DRAW),state,pressed=new Map(),drag=null,last=performance.now(),time=0,frameCount=0,started=performance.now();
+function select(id){
+ terrain=WORLD.terrains.find(t=>t.id===id);const p=terrain.vertices,n=terrain.n,verts=[];
+ for(let i=0;i<p.length;i+=3){const y=p[i+1],k=Math.min(1,y/Math.max(1,terrain.relief)),shade=.88+.12*Math.sin(p[i]*.03)*Math.cos(p[i+2]*.02);verts.push(p[i],y,p[i+2],(.24+.20*k)*shade,(.41+.08*k)*shade,(.20+.05*k)*shade)}
+ if(terrainBuffer)gl.deleteBuffer(terrainBuffer);terrainBuffer=buffer(verts,gl.STATIC_DRAW);
+ const ix=[];for(let r=0;r<n-1;r++)for(let c=0;c<n-1;c++){const a=r*n+c,b=a+1,d=a+n,e=d+1;ix.push(a,d,b,b,d,e)}
+ if(indices)gl.deleteBuffer(indices);indices=gl.createBuffer();gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,indices);gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,new Uint16Array(ix),gl.STATIC_DRAW);
+ const mid=(Math.floor(n/2)*n+Math.floor(n/2))*3;state={x:p[mid],z:p[mid+2],y:p[mid+1]+1.7,yaw:0,pitch:-.03};objects=makePopulation(terrain,WORLD.profiles[id],WORLD.measurements);time=0;pressed.clear();el('scene').value=id;
+}
+function tri(out,a,b,c,color){for(const p of [a,b,c])out.push(...p,...color)}
+function box(out,x,y,z,w,h,d,c){const v=[[x-w/2,y,z-d/2],[x+w/2,y,z-d/2],[x+w/2,y,z+d/2],[x-w/2,y,z+d/2],[x-w/2,y+h,z-d/2],[x+w/2,y+h,z-d/2],[x+w/2,y+h,z+d/2],[x-w/2,y+h,z+d/2]];
+for(const [a,b,c1,d1] of [[0,1,5,4],[1,2,6,5],[2,3,7,6],[3,0,4,7],[4,5,6,7]]){tri(out,v[a],v[b],v[c1],c);tri(out,v[a],v[c1],v[d1],c)}}
+function objectsGeometry(){const out=[];for(const p of objects){if(p.kind==='plant'){const h=p.scale;box(out,p.x,p.y,p.z,h*.045,h*.65,h*.045,[.34,.23,.12]);const r=h*.26,y=p.y+h*.44,top=[p.x,p.y+h,p.z],v=[[p.x-r,y,p.z-r],[p.x+r,y,p.z-r],[p.x+r,y,p.z+r],[p.x-r,y,p.z+r]];for(let i=0;i<4;i++)tri(out,v[i],v[(i+1)%4],top,[.19,.39+.03*i,.18]);}
+else{const h=p.measure==='shoulder_height'?p.scale:p.scale*.45,w=p.measure==='total_length'?p.scale:h*.8;box(out,p.x,p.y,p.z,w,h,w*.6,[.62,.38,.20]);}}
+return out}
+for(const t of WORLD.terrains){const o=document.createElement('option');o.value=t.id;o.textContent=t.label;el('scene').append(o)}el('scene').onchange=()=>select(el('scene').value);el('reset').onclick=()=>select(terrain.id);select(WORLD.terrains[0].id);
+const keyMap={w:'w',a:'a',s:'s',d:'d',ArrowUp:'w',ArrowDown:'s',ArrowLeft:'left',ArrowRight:'right'};
+window.addEventListener('keydown',e=>{const k=keyMap[e.key.length===1?e.key.toLowerCase():e.key];if(k){e.preventDefault();pressed.set('k'+e.code,k)}});window.addEventListener('keyup',e=>pressed.delete('k'+e.code));
+for(const b of document.querySelectorAll('[data-k]')){b.onpointerdown=e=>{e.preventDefault();b.setPointerCapture(e.pointerId);pressed.set(e.pointerId,b.dataset.k)};for(const n of ['pointerup','pointercancel','lostpointercapture'])b.addEventListener(n,e=>pressed.delete(e.pointerId))}
+canvas.onpointerdown=e=>{canvas.setPointerCapture(e.pointerId);drag={id:e.pointerId,x:e.clientX,y:e.clientY}};canvas.onpointermove=e=>{if(drag?.id===e.pointerId){state.yaw+=(e.clientX-drag.x)*.005;state.pitch=Math.max(-.7,Math.min(.7,state.pitch-(e.clientY-drag.y)*.005));drag.x=e.clientX;drag.y=e.clientY}};for(const n of ['pointerup','pointercancel','lostpointercapture'])canvas.addEventListener(n,e=>{if(drag?.id===e.pointerId)drag=null});
+window.addEventListener('blur',()=>{pressed.clear();drag=null});document.addEventListener('visibilitychange',()=>{if(document.hidden)pressed.clear()});
+function frame(now){const dt=Math.min(.05,(now-last)/1000);last=now;time+=dt;const keys=new Set(pressed.values());state.yaw+=(+keys.has('right')-+keys.has('left'))*1.7*dt;walk(terrain,state,+keys.has('w')-+keys.has('s'),+keys.has('d')-+keys.has('a'),dt);animatePopulation(terrain,objects,time);
+const w=Math.max(1,Math.round(canvas.clientWidth*Math.min(devicePixelRatio,1.5))),h=Math.max(1,Math.round(canvas.clientHeight*Math.min(devicePixelRatio,1.5)));if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h}gl.viewport(0,0,w,h);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);gl.uniformMatrix4fv(locM,false,camera(state,w/h));attrs(terrainBuffer);gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,indices);gl.drawElements(gl.TRIANGLES,6*(terrain.n-1)**2,gl.UNSIGNED_SHORT,0);
+const geometry=objectsGeometry();gl.bindBuffer(gl.ARRAY_BUFFER,objectBuffer);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(geometry),gl.DYNAMIC_DRAW);attrs(objectBuffer);gl.drawArrays(gl.TRIANGLES,0,geometry.length/6);
+frameCount++;el('hud').textContent=terrain.label+' · referencia moderna\nAltitud: '+Math.round(state.y-1.7+terrain.originElevation)+' m · X '+Math.round(state.x)+' / Z '+Math.round(state.z)+'\nMarcadores vegetales: '+objects.filter(x=>x.kind==='plant').length+' · animales: '+objects.filter(x=>x.kind==='animal').length+'\nFPS aprox. '+Math.round(frameCount/Math.max(.1,(now-started)/1000));canvas.dataset.frames=String(frameCount);requestAnimationFrame(frame)}requestAnimationFrame(frame);
+}catch(err){el('error').textContent='No se pudo iniciar el laboratorio: '+err.message;console.error(err)}
+</script></body></html>

@@ -1,0 +1,38 @@
+name: Frontera explorable 3D terrain lab
+on:
+  push:
+    branches: [feature/frontera-batalla-v06]
+    paths: ['frontera-de-fuego/world3d/**','.github/workflows/frontera-world3d.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node --test frontera-de-fuego/world3d/test_terrain.cjs
+      - uses: actions/download-artifact@v4
+        with:
+          name: frontera-metric-terrain-OBJ
+          run-id: '47428128952'
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/terrain-meshes
+      - run: python3 frontera-de-fuego/world3d/build.py "$RUNNER_TEMP/terrain-meshes" "$RUNNER_TEMP/world3d"
+      - run: pip install playwright==1.52.0
+      - run: python3 -m playwright install --with-deps chromium
+      - run: python3 frontera-de-fuego/world3d/test_browser.py "$RUNNER_TEMP/world3d"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: frontera-explorable-world3d
+          path: ${{ runner.temp }}/world3d
+          if-no-files-found: error
+          retention-days: 30

@@ -1,0 +1,24 @@
+"""Build a self-contained mobile/desktop WebGL terrain lab from authenticated OBJ files."""
+import hashlib,json,pathlib,sys,math
+base=pathlib.Path(__file__).parent
+src=pathlib.Path(sys.argv[1]);out=pathlib.Path(sys.argv[2]);out.mkdir(parents=True,exist_ok=True)
+resources=base.parent/'historical-resources'
+eco=json.loads((resources/'ecology_catalog.json').read_text())
+dims=json.loads((resources/'biological_dimensions.json').read_text())
+meta=json.loads((src/'meshes.json').read_text())
+labels={'santiago':'Santiago / Mapocho','tucapel':'Cañete / Tucapel','mariguenu':'Lota / Marigüeñu','mataquito':'Hualañé / Mataquito','curalaba':'Lumaco / Curalaba'}
+assert len(meta)==5 and {m['id'] for m in meta}==set(labels)
+terrains=[]
+for m in meta:
+    assert m['historical_certified'] is False
+    p=src/(m['id']+'.obj')
+    assert hashlib.sha256(p.read_bytes()).hexdigest()==m['mesh_sha256']
+    vertices=[float(x) for line in p.read_text().splitlines() if line.startswith('v ') for x in line.split()[1:]]
+    assert len(vertices)==128*128*3 and all(math.isfinite(v) for v in vertices)
+    terrains.append(dict(id=m['id'],label=labels[m['id']],n=128,vertices=vertices,relief=m['relief_m'],originElevation=m['origin_east_north_elevation_m'][2]))
+data=dict(terrains=terrains,profiles=eco['scenes'],measurements=dims['measurements'])
+page=(base/'viewer.html').read_text().replace('/*CORE*/',(base/'terrain_core.js').read_text()).replace('/*DATA*/','const WORLD='+json.dumps(data,ensure_ascii=True,separators=(',',':')).replace('</','<\\/')+';')
+assert '/*DATA*/' not in page and len(page)<8_000_000
+(out/'Frontera_terrain_3d.html').write_text(page,encoding='utf-8')
+(out/'ATTRIBUTION.txt').write_text((src/'ATTRIBUTION.txt').read_text()+'\nGeometry is a modern DSM reference; ecological proxies are provisional.\n')
+print('PASS: standalone WebGL lab, five verified meshes, no external runtime')
