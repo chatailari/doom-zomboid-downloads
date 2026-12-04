@@ -1,0 +1,51 @@
+name: Frontera Android source recovery (read only)
+on:
+  push:
+    branches: [feature/frontera-batalla-v06]
+    paths: ['.github/workflows/frontera-android-recovery.yml','frontera-de-fuego/android-integration/**']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  recover:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: '426120c31f98e54bf553600c3a19cc38f6734a84'
+          path: original-source
+          persist-credentials: false
+      - name: Reassemble and authenticate historical source archive
+        run: |
+          set -euo pipefail
+          cd original-source/frontera-de-fuego/v0.1.6
+          test "$(find . -maxdepth 1 -name 'part_*.txt' | wc -l)" = 17
+          cat part_*.txt | base64 -d > "$RUNNER_TEMP/frontera-original.zip"
+          echo "d132830ba81c78f7ed14b58b28e57868af75c5f459ae4c745fc4c879f00477e1  $RUNNER_TEMP/frontera-original.zip" | sha256sum -c -
+      - name: Extract archive with path safety checks
+        run: |
+          python3 - <<'PY'
+          import os, pathlib, zipfile, stat
+          root=pathlib.Path(os.environ['RUNNER_TEMP'])/'frontera-original'
+          root.mkdir()
+          with zipfile.ZipFile(root.parent/'frontera-original.zip') as z:
+              assert sum(i.file_size for i in z.infolist()) < 200_000_000
+              for i in z.infolist():
+                  assert (root/i.filename).resolve().is_relative_to(root.resolve())
+                  assert not stat.S_ISLNK(i.external_attr >> 16)
+              z.extractall(root)
+          PY
+      - name: Inspect only Android integration structure
+        run: |
+          python3 frontera-de-fuego/android-integration/inspect_source.py "$RUNNER_TEMP/frontera-original" > "$RUNNER_TEMP/frontera-source-report.json"
+          cat "$RUNNER_TEMP/frontera-source-report.json"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: frontera-original-source-structure
+          path: ${{ runner.temp }}/frontera-source-report.json
+          if-no-files-found: error
+          retention-days: 14
