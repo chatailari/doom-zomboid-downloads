@@ -25,6 +25,17 @@ with sync_playwright() as p:
     page.locator('#weather').select_option('clear')
     page.locator('#hour').evaluate("(e)=>{e.value='12';e.dispatchEvent(new Event('input'))}")
     page.wait_for_function("document.querySelector('#hud').textContent.includes('12:00 solar')")
+    if (root/'hydrography.json').exists():
+        import json
+        hydro=json.loads((root/'hydrography.json').read_text())
+        assert not page.locator('#waterCredit').is_hidden()
+        visible=0
+        for scene in hydro:
+            page.locator('#scene').select_option(scene)
+            visible+=int(page.locator('#gl').get_attribute('data-water-vertices') or 0)
+        assert visible>0,'no watercourse geometry intersected the terrain'
+        page.locator('#water').uncheck()
+        page.locator('#water').check()
     page.screenshot(path=str(root/'preview.png'))
     assert not errors,errors
     browser.close()

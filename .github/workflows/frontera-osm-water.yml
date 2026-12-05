@@ -1,0 +1,39 @@
+name: Frontera open watercourse fallback
+on:
+  push:
+    branches: [feature/frontera-batalla-v06]
+    paths: ['frontera-de-fuego/world3d/acquire_osm_water.py','frontera-de-fuego/world3d/water_geometry.js','.github/workflows/frontera-osm-water.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node --test frontera-de-fuego/world3d/test_water.cjs
+      - uses: actions/download-artifact@v4
+        with:
+          name: frontera-metric-terrain-OBJ
+          run-id: '47428128952'
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/terrain-meshes
+      - run: pip install shapely==2.1.1 pyproj==3.7.1 playwright==1.52.0
+      - run: python3 frontera-de-fuego/world3d/acquire_osm_water.py "$RUNNER_TEMP/terrain-meshes" "$RUNNER_TEMP/osm-water"
+      - run: python3 frontera-de-fuego/world3d/build.py "$RUNNER_TEMP/terrain-meshes" "$RUNNER_TEMP/osm-water" "$RUNNER_TEMP/osm-water/hydrography.json"
+      - run: python3 -m playwright install --with-deps chromium
+      - run: python3 frontera-de-fuego/world3d/test_browser.py "$RUNNER_TEMP/osm-water"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: frontera-osm-water-research
+          path: ${{ runner.temp }}/osm-water/
+          if-no-files-found: warn
+          retention-days: 30

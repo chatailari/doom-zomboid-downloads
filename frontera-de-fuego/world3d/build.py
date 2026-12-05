@@ -17,7 +17,12 @@ for m in meta:
     assert len(vertices)==128*128*3 and all(math.isfinite(v) for v in vertices)
     terrains.append(dict(id=m['id'],label=labels[m['id']],n=128,vertices=vertices,relief=m['relief_m'],originElevation=m['origin_east_north_elevation_m'][2]))
 data=dict(terrains=terrains,profiles=eco['scenes'],measurements=dims['measurements'])
-page=(base/'viewer.html').read_text().replace('/*CORE*/',(base/'terrain_core.js').read_text()) .replace('/*ENV*/',(base/'environment.js').read_text()).replace('/*DATA*/','const WORLD='+json.dumps(data,ensure_ascii=True,separators=(',',':')).replace('</','<\\/')+';')
+if len(sys.argv)>3:
+    hydro=json.loads(pathlib.Path(sys.argv[3]).read_text())
+    assert set(hydro)==set(labels)
+    assert all(v['license']=='ODbL-1.0' for v in hydro.values())
+    data['hydrography']=hydro
+page=(base/'viewer.html').read_text().replace('/*CORE*/',(base/'terrain_core.js').read_text()) .replace('/*ENV*/',(base/'environment.js').read_text()).replace('/*WATER*/',(base/'water_geometry.js').read_text()).replace('/*DATA*/','const WORLD='+json.dumps(data,ensure_ascii=True,separators=(',',':')).replace('</','<\\/')+';')
 assert '/*DATA*/' not in page and len(page)<8_000_000
 (out/'Frontera_terrain_3d.html').write_text(page,encoding='utf-8')
 (out/'ATTRIBUTION.txt').write_text((src/'ATTRIBUTION.txt').read_text()+'\nGeometry is a modern DSM reference; ecological proxies are provisional.\n')
