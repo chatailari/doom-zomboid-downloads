@@ -116,12 +116,19 @@ jobs:
           test -e /dev/kvm
           sudo chmod a+rw /dev/kvm
           sdkmanager 'emulator' 'platform-tools' 'system-images;android-34;google_apis;x86_64'
-          echo no | avdmanager create avd --force -n frontera_lab -k 'system-images;android-34;google_apis;x86_64'
+          export ANDROID_AVD_HOME="$RUNNER_TEMP/frontera-avd"
+          mkdir -p "$ANDROID_AVD_HOME"
+          printf 'no\n' | avdmanager create avd --force -n frontera_lab -k 'system-images;android-34;google_apis;x86_64' -p "$ANDROID_AVD_HOME/frontera_lab.avd"
+          test -s "$ANDROID_AVD_HOME/frontera_lab.ini"
+          test -s "$ANDROID_AVD_HOME/frontera_lab.avd/config.ini"
+          cat "$ANDROID_AVD_HOME/frontera_lab.ini"
           sudo apt-get update -qq
           sudo apt-get install -y --no-install-recommends libpulse0 libnss3 libx11-xcb1 libxcb-cursor0 libgl1 libegl1 libxkbcommon0
           EMU="$ANDROID_HOME/emulator/emulator"
           test -x "$EMU"
           "$EMU" -version
+          "$EMU" -list-avds | tee "$RUNNER_TEMP/frontera-avd-list.txt"
+          grep -Fx frontera_lab "$RUNNER_TEMP/frontera-avd-list.txt"
           "$EMU" -accel-check
           adb start-server
           "$EMU" -avd frontera_lab -no-window -no-audio -no-boot-anim -gpu swiftshader_indirect -no-snapshot -memory 2048 -verbose > "$RUNNER_TEMP/frontera-emulator.txt" 2>&1 &

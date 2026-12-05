@@ -74,12 +74,17 @@ with sync_playwright() as p:
     page.locator('#missionStart').click()
     page.locator('#farmDay').click()
     page.wait_for_function("document.querySelector('#missionHud').textContent.includes('Día agrícola 1')")
+    page.locator('#combatSide').select_option('indigenous')
+    page.locator('#combatStart').click()
+    page.wait_for_function("document.querySelector('#gl').dataset.combatStatus==='active'")
     page.locator('#saveGame').click()
     assert page.locator('#saveStatus').inner_text()=='Guardado local'
     page.reload()
     page.locator('#loadGame').click()
     page.wait_for_function("document.querySelector('#missionHud').textContent.includes('Día agrícola 1')")
     assert page.locator('#saveStatus').inner_text()=='Partida recuperada'
+    page.wait_for_function("document.querySelector('#gl').dataset.combatStatus==='active'&&document.querySelector('#gl').dataset.combatPaused==='true'")
+    assert page.locator('#combatSide').input_value()=='indigenous'
     page.locator('#reset').click()
     assert page.locator('#missionHud').is_hidden()
     page.locator('#weather').select_option('rain')
