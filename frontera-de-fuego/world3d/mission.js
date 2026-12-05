@@ -14,7 +14,7 @@ function createMission(t,atlas){
  }
  if(!origin)return {status:'unavailable',reason:'No se encontró una zona de ensayo suficientemente regular',event:e};
  const at=(dx,dz)=>{const x=origin.x+dx,z=origin.z+dz;return {x,z,y:missionHeight(t,x,z)}};
- const structures=[{...at(7,-10),id:'shelter',kind:t.id==='santiago'?'adobe_proxy':'timber_proxy',w:5,d:4,h:2.5},{...at(-7,-16),id:'store',kind:'timber_proxy',w:4,d:3,h:2}];
+ const structures=(typeof module!=='undefined'?require('./architecture.js').architectureLayout:architectureLayout)(t,origin);
  const points=[{...at(0,-5),id:'guide',type:'person',label:'Guía del escenario',text:'Exploración ficticia. '+e.fact},{...at(0,-12),id:'context',type:'marker',label:'Contexto histórico',text:e.place+' · '+e.date+' · '+e.uncertainty},{...at(0,-19),id:'finish',type:'marker',label:'Punto de retorno',text:'Recorrido completado. Este terreno moderno no reproduce la ubicación histórica exacta.'}];
  return {status:'active',origin,event:e,points,structures,next:0,message:'Acércate al guía y pulsa INTERACTUAR.',historicalCertified:false};
 }

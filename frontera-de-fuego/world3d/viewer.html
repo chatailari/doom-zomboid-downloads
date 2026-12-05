@@ -7,6 +7,7 @@
 /*FAUNA*/
 /*AUDIO*/
 /*MODELS*/
+/*ARCHITECTURE*/
 /*MISSION*/
 /*DATA*/
 const el=id=>document.getElementById(id);
@@ -48,8 +49,7 @@ for(const [a,b,c1,d1] of [[0,1,5,4],[1,2,6,5],[2,3,7,6],[3,0,4,7],[4,5,6,7]]){tr
 function objectsGeometry(){
  const out=ecologyGeometry(objects,state,time,air.wind,el('detail').value);
  if(!mission||mission.status==='unavailable')return out;
- for(const b of mission.structures){const x=b.x,y=b.y,z=b.z,w=b.w/2,d=b.d/2,h=b.h,c=b.kind==='adobe_proxy'?[.66,.49,.32]:[.42,.30,.19];box(out,x,y,z,b.w,h,b.d,c);
- const a=[x-w-.25,y+h,z-d-.25],bb=[x+w+.25,y+h,z-d-.25],cc=[x-w-.25,y+h,z+d+.25],dd=[x+w+.25,y+h,z+d+.25],r1=[x,y+h+1.1,z-d-.25],r2=[x,y+h+1.1,z+d+.25],roof=[.33,.27,.16];for(const t of [[a,cc,r2],[a,r2,r1],[bb,r1,r2],[bb,r2,dd],[a,r1,bb],[cc,dd,r2]])tri(out,...t,roof)}
+ for(const b of mission.structures){for(const v of architectureMesh(b))out.push(v)}
  for(const p of mission.points){if(p.type==='person'){const skin=[.57,.40,.29],cloth=[.41,.35,.23];modelOval(out,p.x,p.y+1.53,p.z,.12,.14,.12,skin);box(out,p.x,p.y+.73,p.z,.43,.65,.25,cloth);for(const dx of [-.11,.11])modelBranch(out,[p.x+dx,p.y+.73,p.z],[p.x+dx,p.y+.06,p.z],.075,.06,cloth,5);for(const dx of [-.26,.26])modelBranch(out,[p.x+dx*.75,p.y+1.26,p.z],[p.x+dx,p.y+.80,p.z],.055,.04,skin,5)}
  else{box(out,p.x,p.y,p.z,.15,1.2,.15,[.48,.30,.14]);box(out,p.x,p.y+1.15,p.z,.55,.32,.10,[.80,.63,.25]);}}
  return out;
@@ -60,7 +60,7 @@ window.addEventListener('keydown',e=>{const k=keyMap[e.key.length===1?e.key.toLo
 for(const b of document.querySelectorAll('[data-k]')){b.onpointerdown=e=>{e.preventDefault();b.setPointerCapture(e.pointerId);pressed.set(e.pointerId,b.dataset.k)};for(const n of ['pointerup','pointercancel','lostpointercapture'])b.addEventListener(n,e=>pressed.delete(e.pointerId))}
 canvas.onpointerdown=e=>{canvas.setPointerCapture(e.pointerId);drag={id:e.pointerId,x:e.clientX,y:e.clientY}};canvas.onpointermove=e=>{if(drag?.id===e.pointerId){state.yaw+=(e.clientX-drag.x)*.005;state.pitch=Math.max(-.7,Math.min(.7,state.pitch-(e.clientY-drag.y)*.005));drag.x=e.clientX;drag.y=e.clientY}};for(const n of ['pointerup','pointercancel','lostpointercapture'])canvas.addEventListener(n,e=>{if(drag?.id===e.pointerId)drag=null});
 window.addEventListener('blur',()=>{pressed.clear();drag=null});document.addEventListener('visibilitychange',()=>{if(document.hidden)pressed.clear()});
-function frame(now){const dt=Math.min(.05,(now-last)/1000);last=now;time+=dt;if(clock){hour=(hour+dt*.3)%24;el('hour').value=hour}const [lat,month]=dates[terrain.id];air=atmosphere(lat,month,hour,weather);const keys=new Set(pressed.values());state.yaw+=(+keys.has('right')-+keys.has('left'))*1.7*dt;const prior={x:state.x,y:state.y,z:state.z};walk(terrain,state,+keys.has('w')-+keys.has('s'),+keys.has('d')-+keys.has('a'),dt);if(missionBlocked(mission,state.x,state.z))Object.assign(state,prior);if(mission){el('missionHud').textContent=missionHint(mission,state)+'\n'+(mission.message||'');canvas.dataset.missionStatus=mission.status;canvas.dataset.missionProgress=String(mission.next??0);}updateFauna(terrain,objects,state,dt,time);if(soundEnabled&&time>=soundTick){ambience.update(soundMix(air,closestWaterDistance(WORLD.hydrography?.[terrain.id]?.paths,state.x,state.z)));soundTick=time+.25;}
+function frame(now){const dt=Math.min(.05,(now-last)/1000);last=now;time+=dt;if(clock){hour=(hour+dt*.3)%24;el('hour').value=hour}const [lat,month]=dates[terrain.id];air=atmosphere(lat,month,hour,weather);const keys=new Set(pressed.values());state.yaw+=(+keys.has('right')-+keys.has('left'))*1.7*dt;const prior={x:state.x,y:state.y,z:state.z};walk(terrain,state,+keys.has('w')-+keys.has('s'),+keys.has('d')-+keys.has('a'),dt);if(missionBlocked(mission,state.x,state.z))Object.assign(state,prior);if(mission){el('missionHud').textContent=missionHint(mission,state)+'\n'+(mission.message||'')+'\nArquitectura: '+(mission.structures||[]).map(b=>b.label).join(' · ');canvas.dataset.missionStatus=mission.status;canvas.dataset.missionProgress=String(mission.next??0);canvas.dataset.architectureCount=String(mission.structures?.length??0);}updateFauna(terrain,objects,state,dt,time);if(soundEnabled&&time>=soundTick){ambience.update(soundMix(air,closestWaterDistance(WORLD.hydrography?.[terrain.id]?.paths,state.x,state.z)));soundTick=time+.25;}
 const w=Math.max(1,Math.round(canvas.clientWidth*Math.min(devicePixelRatio,1.5))),h=Math.max(1,Math.round(canvas.clientHeight*Math.min(devicePixelRatio,1.5)));if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h}gl.viewport(0,0,w,h);gl.clearColor(...air.sky,1);gl.uniform3f(locEye,state.x,state.y,state.z);gl.uniform3fv(locSky,air.sky);gl.uniform1f(locLight,air.light);gl.uniform1f(locFog,air.fog);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);gl.uniformMatrix4fv(locM,false,camera(state,w/h));attrs(terrainBuffer);gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,indices);gl.drawElements(gl.TRIANGLES,6*(terrain.n-1)**2,gl.UNSIGNED_SHORT,0);
 if(el('water').checked&&riverCount){attrs(riverBuffer);gl.drawArrays(gl.LINES,0,riverCount)}
 const geometry=objectsGeometry();canvas.dataset.ecologyVertices=String(geometry.length/6);gl.bindBuffer(gl.ARRAY_BUFFER,objectBuffer);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(geometry),gl.DYNAMIC_DRAW);attrs(objectBuffer);gl.drawArrays(gl.TRIANGLES,0,geometry.length/6);

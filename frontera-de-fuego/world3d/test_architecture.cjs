@@ -1,0 +1,6 @@
+const test=require('node:test'),assert=require('node:assert/strict'),{ARCHITECTURE,ARCH_LAYOUT,architectureLayout,architectureMesh}=require('./architecture.js');
+const terrain=id=>({id,n:3,vertices:Array.from({length:9},(_,i)=>[(i%3)*100,0,Math.floor(i/3)*100]).flat()});
+test('both cultural groups, region-specific',()=>{for(const id of Object.keys(ARCH_LAYOUT)){const b=architectureLayout(terrain(id),{x:100,z:100});assert.equal(b.length,4);assert.ok(b.some(x=>x.culture==='spanish'));assert.ok(b.some(x=>x.culture===(id==='santiago'?'central_indigenous':'mapuche')));assert.equal(b.some(x=>x.kind==='ruka'),id!=='santiago');assert.ok(b.every(x=>!x.historicalCertified&&x.dimensionStatus==='design_assumption'))}});
+test('all eight prototypes render finite triangles',()=>{for(const [kind,a] of Object.entries(ARCHITECTURE)){const g=architectureMesh({...a,kind,x:0,y:0,z:0});assert.ok(g.length>0&&g.length%18===0&&g.every(Number.isFinite))}});
+test('distinct Spanish and Indigenous geometries',()=>assert.notDeepEqual(architectureMesh({...ARCHITECTURE.casa,kind:'casa',x:0,y:0,z:0}),architectureMesh({...ARCHITECTURE.ruka,kind:'ruka',x:0,y:0,z:0})));
+test('omit unsafe out-of-bounds sites',()=>assert.ok(architectureLayout(terrain('santiago'),{x:0,z:0}).length<4));

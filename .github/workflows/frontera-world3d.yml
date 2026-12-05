@@ -18,7 +18,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - run: node --test frontera-de-fuego/world3d/test_terrain.cjs frontera-de-fuego/world3d/test_environment.cjs frontera-de-fuego/world3d/test_water.cjs frontera-de-fuego/world3d/test_wildlife.cjs frontera-de-fuego/world3d/test_ecology_models.cjs frontera-de-fuego/world3d/test_mission.cjs
+      - run: node --test frontera-de-fuego/world3d/test_terrain.cjs frontera-de-fuego/world3d/test_environment.cjs frontera-de-fuego/world3d/test_water.cjs frontera-de-fuego/world3d/test_wildlife.cjs frontera-de-fuego/world3d/test_ecology_models.cjs frontera-de-fuego/world3d/test_mission.cjs frontera-de-fuego/world3d/test_architecture.cjs
       - uses: actions/download-artifact@v4
         with:
           name: frontera-metric-terrain-OBJ

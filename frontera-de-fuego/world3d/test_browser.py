@@ -30,6 +30,8 @@ with sync_playwright() as p:
     page.locator('#missionStart').click()
     page.wait_for_function("['active','unavailable'].includes(document.querySelector('#gl').dataset.missionStatus)")
     assert page.locator('#gl').get_attribute('data-mission-status')=='active','no mission area in Santiago'
+    assert int(page.locator('#gl').get_attribute('data-architecture-count'))>=2
+    assert 'Casa española temprana' in page.locator('#missionHud').inner_text()
     page.locator('#interact').click()
     assert page.locator('#gl').get_attribute('data-mission-progress')=='0'
     # Walk north to the first fictional checkpoint, testing real input.
