@@ -9,6 +9,11 @@ with sync_playwright() as p:
     page.set_content((root/'Frontera_terrain_3d.html').read_text(),wait_until='load')
     page.wait_for_function("Number(document.querySelector('#gl').dataset.frames)>4",timeout=20000)
     assert page.locator('#error').inner_text()==''
+    assert page.locator('#sound').get_attribute('aria-pressed')=='false'
+    page.locator('#sound').click()
+    page.wait_for_function("document.querySelector('#sound').getAttribute('aria-pressed')==='true'")
+    page.locator('#sound').click()
+    page.wait_for_function("document.querySelector('#sound').getAttribute('aria-pressed')==='false'")
     for scene in ['santiago','tucapel','mariguenu','mataquito','curalaba']:
         page.locator('#scene').select_option(scene)
         page.wait_for_timeout(200)
