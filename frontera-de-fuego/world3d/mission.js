@@ -27,7 +27,8 @@ function missionAction(m,player){
  return true;
 }
 function missionBlocked(m,x,z){
- return m?.status!=='unavailable'&&(m?.structures||[]).some(b=>Math.abs(x-b.x)<b.w/2+.35&&Math.abs(z-b.z)<b.d/2+.35);
+ const blocked=typeof module!=='undefined'?require('./architecture.js').architectureBlocked:architectureBlocked;
+ return m?.status!=='unavailable'&&(m?.structures||[]).some(b=>blocked(b,x,z));
 }
 function missionHint(m,s){
  if(m.status!=='active')return m.status==='complete'?'Misión completada':m.reason;
