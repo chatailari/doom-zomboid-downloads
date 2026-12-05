@@ -23,7 +23,7 @@ function initSubsistence(s,region){
  s.inventory={grain:0,meat:0,seeds:6,food:0,byCrop:{}};
  s.storage={grain:0,meat:0};s.day=0;s.region=region;s.hunt={available:true,cooldown:0,history:[],species:'guanaco',abstract:true};
  for(const p of s.plots){p.cropOptions=availableCrops(p.culture,region);p.crop=p.cropOptions[0];p.growth=1;p.harvested=false;p.plantedDay=0}
- return s;
+ return (typeof module!=='undefined'?require('./survival.js').initSurvival:initSurvival)(s);
 }
 function nearPlot(s,player,predicate){return s?.plots.find(p=>predicate(p)&&Math.hypot(player.x-p.x,player.z-p.z)<=3)}
 function subsistenceSeason(s){return (typeof module!=='undefined'?require('./seasons.js').seasonalConditions:seasonalConditions)(s.region,s.day)}
@@ -32,10 +32,11 @@ function sowCrop(s,player,id){
  const p=nearPlot(s,player,p=>p.harvested&&p.cropOptions.includes(id));if(!p||s.inventory.seeds<1||!allowedSeasonalSeed(s,id))return false;
  s.inventory.seeds--;p.crop=id;p.growth=.08;p.harvested=false;p.plantedDay=s.day;return true;
 }
-function nextFarmDay(s){
+function nextFarmDay(s,shelter){
  s.day++;
  for(const p of s.plots)if(!p.harvested)p.growth=Math.min(1,p.growth+subsistenceSeason(s).growth/CROP_CATALOG[p.crop].days);
  s.hunt.cooldown=Math.max(0,s.hunt.cooldown-1);s.hunt.available=s.hunt.cooldown===0;
+ (typeof module!=='undefined'?require('./survival.js').survivalTurn:survivalTurn)(s,subsistenceSeason(s),shelter);
 }
 function gatherCrop(s,player){
  const p=nearPlot(s,player,p=>!p.harvested&&p.growth>=1);if(!p)return false;
@@ -48,7 +49,7 @@ function huntingExpedition(s,player,origin){
 }
 function storeFood(s,player,buildings){
  const b=buildings.find(b=>b.kind==='bodega'&&Math.hypot(b.x-player.x,b.z-player.z)<=2);
- if(!b||s.inventory.grain+s.inventory.meat===0)return false;
- s.storage.grain+=s.inventory.grain;s.storage.meat+=s.inventory.meat;s.inventory.grain=0;s.inventory.meat=0;return true;
+ if(!b||s.inventory.grain+s.inventory.meat+s.inventory.preserved===0)return false;
+ for(const key of ['grain','meat','preserved']){s.storage[key]+=s.inventory[key];s.inventory[key]=0}return true;
 }
 if(typeof module!=='undefined')module.exports={CROP_CATALOG,availableCrops,initSubsistence,sowCrop,nextFarmDay,gatherCrop,huntingExpedition,storeFood,subsistenceSeason,allowedSeasonalSeed};

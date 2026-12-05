@@ -36,6 +36,11 @@ with sync_playwright() as p:
     assert int(page.locator('#gl').get_attribute('data-residents'))>=1
     page.locator('#farmDay').click()
     page.wait_for_function("document.querySelector('#missionHud').textContent.includes('Día agrícola 1')")
+    page.wait_for_function("Number(document.querySelector('#gl').dataset.hydration)<100")
+    page.locator('#survivalMenu').click()
+    page.locator('[data-survival=drink]').click()
+    page.wait_for_function("document.querySelector('#gl').dataset.hydration==='100'")
+    page.locator('#survivalMenu').click()
     for _ in range(9):page.locator('#farmDay').click()
     page.wait_for_function("document.querySelector('#hud').textContent.includes('Octubre')")
     page.locator('#interact').click()
