@@ -36,6 +36,8 @@ with sync_playwright() as p:
     assert int(page.locator('#gl').get_attribute('data-residents'))>=1
     page.locator('#farmDay').click()
     page.wait_for_function("document.querySelector('#missionHud').textContent.includes('Día agrícola 1')")
+    for _ in range(9):page.locator('#farmDay').click()
+    page.wait_for_function("document.querySelector('#hud').textContent.includes('Octubre')")
     page.locator('#interact').click()
     assert page.locator('#gl').get_attribute('data-mission-progress')=='0'
     # Walk north to the first fictional checkpoint, testing real input.

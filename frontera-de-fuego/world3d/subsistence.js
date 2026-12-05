@@ -21,18 +21,20 @@ function availableCrops(culture,region){
 }
 function initSubsistence(s,region){
  s.inventory={grain:0,meat:0,seeds:6,food:0,byCrop:{}};
- s.storage={grain:0,meat:0};s.day=0;s.hunt={available:true,cooldown:0,history:[],species:'guanaco',abstract:true};
+ s.storage={grain:0,meat:0};s.day=0;s.region=region;s.hunt={available:true,cooldown:0,history:[],species:'guanaco',abstract:true};
  for(const p of s.plots){p.cropOptions=availableCrops(p.culture,region);p.crop=p.cropOptions[0];p.growth=1;p.harvested=false;p.plantedDay=0}
  return s;
 }
 function nearPlot(s,player,predicate){return s?.plots.find(p=>predicate(p)&&Math.hypot(player.x-p.x,player.z-p.z)<=3)}
+function subsistenceSeason(s){return (typeof module!=='undefined'?require('./seasons.js').seasonalConditions:seasonalConditions)(s.region,s.day)}
+function allowedSeasonalSeed(s,id){return (typeof module!=='undefined'?require('./seasons.js').canSowInMonth:canSowInMonth)(id,subsistenceSeason(s).month)}
 function sowCrop(s,player,id){
- const p=nearPlot(s,player,p=>p.harvested&&p.cropOptions.includes(id));if(!p||s.inventory.seeds<1)return false;
+ const p=nearPlot(s,player,p=>p.harvested&&p.cropOptions.includes(id));if(!p||s.inventory.seeds<1||!allowedSeasonalSeed(s,id))return false;
  s.inventory.seeds--;p.crop=id;p.growth=.08;p.harvested=false;p.plantedDay=s.day;return true;
 }
 function nextFarmDay(s){
  s.day++;
- for(const p of s.plots)if(!p.harvested)p.growth=Math.min(1,p.growth+1/CROP_CATALOG[p.crop].days);
+ for(const p of s.plots)if(!p.harvested)p.growth=Math.min(1,p.growth+subsistenceSeason(s).growth/CROP_CATALOG[p.crop].days);
  s.hunt.cooldown=Math.max(0,s.hunt.cooldown-1);s.hunt.available=s.hunt.cooldown===0;
 }
 function gatherCrop(s,player){
@@ -42,11 +44,11 @@ function gatherCrop(s,player){
 function huntingExpedition(s,player,origin){
  // Abstract fictional expedition; no real hunting technique, weapon handling, or historical kill location.
  if(!s?.hunt.available||Math.hypot(player.x-origin.x,player.z-origin.z)<12)return false;
- s.hunt.available=false;s.hunt.cooldown=2;s.hunt.history.push({day:s.day,species:s.hunt.species,foodUnits:2,simulation:true});s.inventory.meat+=2;return true;
+ const season=subsistenceSeason(s),foodUnits=season.season==='Invierno'?1:2;s.hunt.available=false;s.hunt.cooldown=season.huntCooldown;s.hunt.history.push({day:s.day,species:s.hunt.species,foodUnits,simulation:true});s.inventory.meat+=foodUnits;return true;
 }
 function storeFood(s,player,buildings){
  const b=buildings.find(b=>b.kind==='bodega'&&Math.hypot(b.x-player.x,b.z-player.z)<=2);
  if(!b||s.inventory.grain+s.inventory.meat===0)return false;
  s.storage.grain+=s.inventory.grain;s.storage.meat+=s.inventory.meat;s.inventory.grain=0;s.inventory.meat=0;return true;
 }
-if(typeof module!=='undefined')module.exports={CROP_CATALOG,availableCrops,initSubsistence,sowCrop,nextFarmDay,gatherCrop,huntingExpedition,storeFood};
+if(typeof module!=='undefined')module.exports={CROP_CATALOG,availableCrops,initSubsistence,sowCrop,nextFarmDay,gatherCrop,huntingExpedition,storeFood,subsistenceSeason,allowedSeasonalSeed};
