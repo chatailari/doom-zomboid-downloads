@@ -1,0 +1,6 @@
+const test=require('node:test'),assert=require('node:assert/strict'),{createMission,missionAction,missionBlocked,missionHint}=require('./mission.js');
+const t={id:'santiago',n:3,vertices:Array.from({length:9},(_,i)=>[(i%3)*100,0,Math.floor(i/3)*100]).flat()},atlas={events:[{id:'santiago',date:'1541',fact:'hecho',place:'valle',uncertainty:'límite'}]};
+test('three ordered points and two structures',()=>{const m=createMission(t,atlas);assert.equal(m.status,'active');assert.equal(m.points.length,3);assert.equal(m.structures.length,2);assert.equal(m.historicalCertified,false)});
+test('no remote interaction and ordered completion',()=>{const m=createMission(t,atlas);assert.equal(missionAction(m,m.origin),false);assert.equal(missionAction(m,m.points[2]),false);for(const p of m.points)assert.equal(missionAction(m,p),true);assert.equal(m.status,'complete');assert.equal(missionAction(m,m.points[2]),false)});
+test('collision and directional hint',()=>{const m=createMission(t,atlas),b=m.structures[0];assert.equal(missionBlocked(m,b.x,b.z),true);assert.equal(missionBlocked(m,m.origin.x,m.origin.z),false);assert.match(missionHint(m,{...m.origin,yaw:0}),/frente/)});
+test('steep terrain never generates a fake flat site',()=>{const q={...t,vertices:t.vertices.map((v,i)=>i%3===1?t.vertices[i-1]*2:v)};assert.equal(createMission(q,atlas).status,'unavailable')});

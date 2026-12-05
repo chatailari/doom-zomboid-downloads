@@ -26,6 +26,23 @@ with sync_playwright() as p:
         after=page.locator('#hud').inner_text()
         assert 'referencia moderna' in after
         page.locator('#reset').click()
+    page.locator('#scene').select_option('santiago')
+    page.locator('#missionStart').click()
+    page.wait_for_function("['active','unavailable'].includes(document.querySelector('#gl').dataset.missionStatus)")
+    assert page.locator('#gl').get_attribute('data-mission-status')=='active','no mission area in Santiago'
+    page.locator('#interact').click()
+    assert page.locator('#gl').get_attribute('data-mission-progress')=='0'
+    # Walk north to the first fictional checkpoint, testing real input.
+    page.keyboard.down('w')
+    try:
+        page.wait_for_function("document.querySelector('#missionHud').textContent.includes('2 m')||document.querySelector('#missionHud').textContent.includes('1 m')",timeout=15000)
+    finally:
+        page.keyboard.up('w')
+    page.locator('#interact').click()
+    page.wait_for_function("document.querySelector('#gl').dataset.missionProgress==='1'")
+    page.screenshot(path=str(root/'mission.png'))
+    page.locator('#reset').click()
+    assert page.locator('#missionHud').is_hidden()
     page.locator('#weather').select_option('rain')
     page.wait_for_function("document.querySelector('#hud').textContent.includes('Lluvia simulado')")
     page.locator('#hour').evaluate("(e)=>{e.value='0';e.dispatchEvent(new Event('input'))}")
