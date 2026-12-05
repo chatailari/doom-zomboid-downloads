@@ -9,6 +9,10 @@ with sync_playwright() as p:
     page.set_content((root/'Frontera_terrain_3d.html').read_text(),wait_until='load')
     page.wait_for_function("Number(document.querySelector('#gl').dataset.frames)>4",timeout=20000)
     assert page.locator('#error').inner_text()==''
+    page.wait_for_function("Number(document.querySelector('#gl').dataset.ecologyVertices)>0")
+    page.locator('#detail').select_option('high')
+    page.wait_for_function("Number(document.querySelector('#gl').dataset.ecologyVertices)>0")
+    page.locator('#detail').select_option('low')
     assert page.locator('#sound').get_attribute('aria-pressed')=='false'
     page.locator('#sound').click()
     page.wait_for_function("document.querySelector('#sound').getAttribute('aria-pressed')==='true'")
