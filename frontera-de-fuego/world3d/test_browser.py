@@ -68,6 +68,18 @@ with sync_playwright() as p:
     page.locator('#combatToggle').click()
     page.wait_for_function("document.querySelector('#gl').dataset.combatPaused==='true'")
     page.screenshot(path=str(root/'combat3d.png'))
+    # Provide a real storage origin; set_content on about:blank cannot use localStorage.
+    page.route('https://frontera.invalid/',lambda route:route.fulfill(status=200,content_type='text/html',body=(root/'Frontera_terrain_3d.html').read_text()))
+    page.goto('https://frontera.invalid/')
+    page.locator('#missionStart').click()
+    page.locator('#farmDay').click()
+    page.wait_for_function("document.querySelector('#missionHud').textContent.includes('Día agrícola 1')")
+    page.locator('#saveGame').click()
+    assert page.locator('#saveStatus').inner_text()=='Guardado local'
+    page.reload()
+    page.locator('#loadGame').click()
+    page.wait_for_function("document.querySelector('#missionHud').textContent.includes('Día agrícola 1')")
+    assert page.locator('#saveStatus').inner_text()=='Partida recuperada'
     page.locator('#reset').click()
     assert page.locator('#missionHud').is_hidden()
     page.locator('#weather').select_option('rain')

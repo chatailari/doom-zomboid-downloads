@@ -37,7 +37,7 @@ public final class WorldActivity extends Activity {
             view = new WebView(this);
             WebSettings settings = view.getSettings();
             settings.setJavaScriptEnabled(true);
-            settings.setDomStorageEnabled(false);
+            settings.setDomStorageEnabled(true);
             settings.setAllowFileAccess(false);
             settings.setAllowContentAccess(false);
             settings.setBlockNetworkLoads(true);

@@ -117,6 +117,8 @@ jobs:
           sudo chmod a+rw /dev/kvm
           sdkmanager 'emulator' 'platform-tools' 'system-images;android-34;google_apis;x86_64'
           echo no | avdmanager create avd --force -n frontera_lab -k 'system-images;android-34;google_apis;x86_64'
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends libpulse0 libnss3 libx11-xcb1 libxcb-cursor0 libgl1 libegl1 libxkbcommon0
           EMU="$ANDROID_HOME/emulator/emulator"
           test -x "$EMU"
           "$EMU" -version
