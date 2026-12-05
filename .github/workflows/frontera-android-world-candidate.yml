@@ -117,9 +117,20 @@ jobs:
           sudo chmod a+rw /dev/kvm
           sdkmanager 'emulator' 'platform-tools' 'system-images;android-34;google_apis;x86_64'
           echo no | avdmanager create avd --force -n frontera_lab -k 'system-images;android-34;google_apis;x86_64'
-          emulator -avd frontera_lab -no-window -no-audio -no-boot-anim -gpu swiftshader_indirect -no-snapshot -memory 2048 > "$RUNNER_TEMP/frontera-emulator.txt" 2>&1 &
-          trap 'adb emu kill || true' EXIT
-          python3 frontera-de-fuego/android-integration/emulator_smoke.py "$RUNNER_TEMP/frontera-original/app/build/outputs/apk/debug/app-debug.apk" "$RUNNER_TEMP"
+          EMU="$ANDROID_HOME/emulator/emulator"
+          test -x "$EMU"
+          "$EMU" -version
+          "$EMU" -accel-check
+          adb start-server
+          "$EMU" -avd frontera_lab -no-window -no-audio -no-boot-anim -gpu swiftshader_indirect -no-snapshot -memory 2048 -verbose > "$RUNNER_TEMP/frontera-emulator.txt" 2>&1 &
+          EMU_PID=$!
+          trap 'adb emu kill || true; kill "$EMU_PID" 2>/dev/null || true; tail -100 "$RUNNER_TEMP/frontera-emulator.txt" || true' EXIT
+          sleep 5
+          if ! kill -0 "$EMU_PID" 2>/dev/null; then
+            cat "$RUNNER_TEMP/frontera-emulator.txt"
+            exit 1
+          fi
+          python3 frontera-de-fuego/android-integration/emulator_smoke.py "$RUNNER_TEMP/frontera-original/app/build/outputs/apk/debug/app-debug.apk" "$RUNNER_TEMP" "$EMU_PID"
       - uses: actions/upload-artifact@v4
         if: always()
         with:

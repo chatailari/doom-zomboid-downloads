@@ -1,5 +1,5 @@
 """Actual Android UI smoke test. Never interacts with the production installation."""
-import pathlib,re,subprocess,sys,time,xml.etree.ElementTree as ET
+import os,pathlib,re,subprocess,sys,time,xml.etree.ElementTree as ET
 apk=pathlib.Path(sys.argv[1]);out=pathlib.Path(sys.argv[2])
 pkg='cl.nazaret.fronteradefuego.lab'
 def adb(*args,timeout=40):
@@ -7,8 +7,11 @@ def adb(*args,timeout=40):
 def shell(*args,timeout=40):
     return adb('shell',*args,timeout=timeout).decode(errors='replace')
 def wait_boot():
-    deadline=time.monotonic()+240
+    deadline=time.monotonic()+300
     while time.monotonic()<deadline:
+        if len(sys.argv)>3:
+            try:os.kill(int(sys.argv[3]),0)
+            except ProcessLookupError:raise RuntimeError('emulator process exited; see emulator log')
         try:
             if shell('getprop','sys.boot_completed',timeout=10).strip()=='1':return
         except (subprocess.CalledProcessError,subprocess.TimeoutExpired):pass
