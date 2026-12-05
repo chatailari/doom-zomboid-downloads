@@ -1,6 +1,6 @@
 const test=require('node:test'),assert=require('node:assert/strict'),{createSettlement,tickSettlement,harvestPlot}=require('./settlement.js');
 const t={id:'santiago',n:3,vertices:Array.from({length:9},(_,i)=>[(i%3)*100,0,Math.floor(i/3)*100]).flat()},m={status:'active',origin:{x:100,z:100,y:0},structures:[]};
 test('two civilian groups and distinct illustrative crops',()=>{const s=createSettlement(t,m);assert.equal(s.people.length,2);assert.equal(s.plots.length,2);assert.notEqual(s.plots[0].kind,s.plots[1].kind);assert.equal(s.historicalCertified,false)});
-test('crop interaction only nearby and once',()=>{const s=createSettlement(t,m),p=s.plots[0];assert.equal(harvestPlot(s,{x:0,z:0}),false);assert.equal(harvestPlot(s,p),true);assert.equal(harvestPlot(s,p),false);assert.equal(s.inventory.grain,3)});
+test('crop interaction only nearby and once',()=>{const s=createSettlement(t,m),p=s.plots[0];assert.equal(harvestPlot(s,{x:0,z:0}),false);assert.equal(harvestPlot(s,p),true);assert.equal(harvestPlot(s,p),false);assert.equal(s.inventory.grain,4)});
 test('civilian moves to work and returns at night',()=>{const s=createSettlement(t,m),p=s.people[0],z=p.z;for(let i=0;i<180;i++)tickSettlement(t,s,[],12,.05,0);assert.ok(p.z>z+1);assert.equal(p.activity,'cultivo');for(let i=0;i<180;i++)tickSettlement(t,s,[],0,.05,0);assert.ok(Math.abs(p.z-z)<.5);assert.equal(p.activity,'reposo')});
 test('no inhabitants for unavailable missions',()=>assert.equal(createSettlement(t,{status:'unavailable'}).people.length,0));

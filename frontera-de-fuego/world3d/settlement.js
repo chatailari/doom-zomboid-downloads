@@ -16,7 +16,7 @@ function createSettlement(t,m){
     plots.push({id:culture+'_plot',culture,x:px,z:pz,y:cropY,w:4,d:4,kind:culture==='spanish'?'cereal_proxy':'maize_proxy',growth:.65,harvested:false,historicalCertified:false});
   }
  }
- return {people,plots,inventory:{grain:0},historicalCertified:false};
+ return (typeof module!=='undefined'?require('./subsistence.js').initSubsistence:initSubsistence)({people,plots,historicalCertified:false},t.id);
 }
 function tickSettlement(t,s,buildings,hour,dt,time){
  dt=Math.max(0,Math.min(.05,dt));if(!s)return;
@@ -30,8 +30,5 @@ function tickSettlement(t,s,buildings,hour,dt,time){
   if(y!==null&&Math.abs(y-p.y)<.18&&!settlementBlocked(buildings,x,z)){p.x=x;p.z=z;p.y=y;p.heading=Math.atan2(dx,dz)}
  }
 }
-function harvestPlot(s,player){
- const plot=s?.plots.find(p=>!p.harvested&&Math.hypot(player.x-p.x,player.z-p.z)<=3);
- if(!plot)return false;plot.harvested=true;s.inventory.grain+=3;return true;
-}
+function harvestPlot(s,player){return (typeof module!=='undefined'?require('./subsistence.js').gatherCrop:gatherCrop)(s,player)}
 if(typeof module!=='undefined')module.exports={createSettlement,tickSettlement,harvestPlot};
