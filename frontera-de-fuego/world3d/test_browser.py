@@ -57,6 +57,17 @@ with sync_playwright() as p:
     page.locator('#interact').click()
     page.wait_for_function("document.querySelector('#gl').dataset.missionProgress==='1'")
     page.screenshot(path=str(root/'mission.png'))
+    page.locator('#combatSide').select_option('indigenous')
+    page.locator('#combatStart').click()
+    page.wait_for_function("document.querySelector('#gl').dataset.combatStatus==='active'")
+    assert page.locator('#gl').get_attribute('data-combat-paused')=='true'
+    assert int(page.locator('#gl').get_attribute('data-combat-units'))>=2
+    page.locator('#combatToggle').click()
+    page.wait_for_function("document.querySelector('#gl').dataset.combatPaused==='false'")
+    page.locator('#combatAttack').click()
+    page.locator('#combatToggle').click()
+    page.wait_for_function("document.querySelector('#gl').dataset.combatPaused==='true'")
+    page.screenshot(path=str(root/'combat3d.png'))
     page.locator('#reset').click()
     assert page.locator('#missionHud').is_hidden()
     page.locator('#weather').select_option('rain')
