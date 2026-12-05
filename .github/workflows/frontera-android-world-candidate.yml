@@ -1,0 +1,133 @@
+name: Frontera 0.6.1 integrated world Android candidate
+on:
+  push:
+    branches: [feature/frontera-batalla-v06]
+    paths: ['.github/workflows/frontera-android-world-candidate.yml','frontera-de-fuego/android-integration/WorldActivity.java','frontera-de-fuego/android-integration/patch_world.py','frontera-de-fuego/android-integration/emulator_smoke.py']
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  candidate:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: '426120c31f98e54bf553600c3a19cc38f6734a84'
+          path: original-source
+          persist-credentials: false
+      - name: Recover exact source and verify archive
+        run: |
+          set -euo pipefail
+          test "$(find original-source/frontera-de-fuego/v0.1.6 -maxdepth 1 -name 'part_*.txt' | wc -l)" = 17
+          cat original-source/frontera-de-fuego/v0.1.6/part_*.txt | base64 -d > "$RUNNER_TEMP/frontera-original.zip"
+          echo "d132830ba81c78f7ed14b58b28e57868af75c5f459ae4c745fc4c879f00477e1  $RUNNER_TEMP/frontera-original.zip" | sha256sum -c -
+          python3 - <<'PY'
+          import os, pathlib, zipfile, stat
+          root=pathlib.Path(os.environ['RUNNER_TEMP'])/'frontera-original'
+          root.mkdir()
+          with zipfile.ZipFile(root.parent/'frontera-original.zip') as z:
+              assert sum(i.file_size for i in z.infolist()) < 200_000_000
+              for i in z.infolist():
+                  assert (root/i.filename).resolve().is_relative_to(root.resolve())
+                  assert not stat.S_ISLNK(i.external_attr >> 16)
+              z.extractall(root)
+          PY
+      - uses: actions/download-artifact@v4
+        with:
+          name: frontera-metric-terrain-OBJ
+          run-id: '47428128952'
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/terrain-meshes
+      - name: Build self-contained world from checked-in sources
+        run: python3 frontera-de-fuego/world3d/build.py "$RUNNER_TEMP/terrain-meshes" "$RUNNER_TEMP/world3d"
+      - name: Validate existing updater and apply candidate patch
+        run: |
+          set -euo pipefail
+          (cd "$RUNNER_TEMP/frontera-original" && python3 scripts/test_updater_security.py)
+          python3 frontera-de-fuego/android-integration/patch_android.py "$RUNNER_TEMP/frontera-original" "$GITHUB_WORKSPACE"
+          python3 frontera-de-fuego/android-integration/patch_world.py "$RUNNER_TEMP/frontera-original" "$GITHUB_WORKSPACE" "$RUNNER_TEMP/world3d/Frontera_terrain_3d.html"
+          # Update only historical version expectations in the extracted test copy.
+          python3 - <<'PY'
+          import os,pathlib
+          root=pathlib.Path(os.environ['RUNNER_TEMP'])/'frontera-original'
+          for name in ('verify_source.py','test_updater_security.py'):
+              p=root/'scripts'/name
+              s=p.read_text(encoding='utf-8')
+              s=s.replace("versionCode 7","versionCode 61").replace("versionName '0.1.6'","versionName '0.6.1'")
+              p.write_text(s,encoding='utf-8')
+          PY
+          (cd "$RUNNER_TEMP/frontera-original" && python3 scripts/test_updater_security.py)
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.11.1'
+      - uses: android-actions/setup-android@v4
+      - name: Build unsigned release candidate only
+        run: |
+          set -euo pipefail
+          sdkmanager 'platforms;android-35' 'build-tools;35.0.0'
+          gradle --no-daemon --project-dir "$RUNNER_TEMP/frontera-original" :app:assembleRelease
+          APK="$RUNNER_TEMP/frontera-original/app/build/outputs/apk/release/app-release-unsigned.apk"
+          test -s "$APK"
+          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK" | tee "$RUNNER_TEMP/frontera-candidate-badging.txt"
+          grep -F "name='cl.nazaret.fronteradefuego' versionCode='61' versionName='0.6.1'" "$RUNNER_TEMP/frontera-candidate-badging.txt"
+          unzip -l "$APK" | grep 'assets/battle_v06.html'
+          unzip -l "$APK" | grep 'assets/world_v061.html'
+          unzip -p "$APK" assets/world_v061.html | sha256sum
+          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump permissions "$APK" > "$RUNNER_TEMP/frontera-candidate-permissions.txt"
+          sha256sum "$APK"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: frontera-v061-UNSIGNED-NOT-INSTALLABLE
+          path: |
+            ${{ runner.temp }}/frontera-original/app/build/outputs/apk/release/app-release-unsigned.apk
+            ${{ runner.temp }}/frontera-candidate-badging.txt
+            ${{ runner.temp }}/frontera-candidate-permissions.txt
+          if-no-files-found: error
+          retention-days: 14
+      - name: Build isolated debug APK for emulator smoke test
+        run: |
+          set -euo pipefail
+          ROOT="$RUNNER_TEMP/frontera-original"
+          # Different ID means it cannot replace the installed official app.
+          printf '\nandroid { buildTypes { debug { applicationIdSuffix ".lab" } } }\n' >> "$ROOT/app/build.gradle"
+          gradle --no-daemon --project-dir "$ROOT" :app:assembleDebug
+          APK="$ROOT/app/build/outputs/apk/debug/app-debug.apk"
+          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK" | grep -F "name='cl.nazaret.fronteradefuego.lab'"
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify "$APK"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: frontera-v061-ISOLATED-DEBUG-LAB
+          path: ${{ runner.temp }}/frontera-original/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 14
+      - name: Android emulator smoke test (no production release)
+        timeout-minutes: 12
+        run: |
+          set -euo pipefail
+          test -e /dev/kvm
+          sudo chmod a+rw /dev/kvm
+          sdkmanager 'emulator' 'platform-tools' 'system-images;android-34;google_apis;x86_64'
+          echo no | avdmanager create avd --force -n frontera_lab -k 'system-images;android-34;google_apis;x86_64'
+          emulator -avd frontera_lab -no-window -no-audio -no-boot-anim -gpu swiftshader_indirect -no-snapshot -memory 2048 > "$RUNNER_TEMP/frontera-emulator.txt" 2>&1 &
+          trap 'adb emu kill || true' EXIT
+          python3 frontera-de-fuego/android-integration/emulator_smoke.py "$RUNNER_TEMP/frontera-original/app/build/outputs/apk/debug/app-debug.apk" "$RUNNER_TEMP"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: frontera-v061-emulator-evidence
+          path: |
+            ${{ runner.temp }}/frontera-emulator.txt
+            ${{ runner.temp }}/frontera-world-screen.png
+            ${{ runner.temp }}/frontera-world-ui.xml
+            ${{ runner.temp }}/frontera-android-logcat.txt
+          if-no-files-found: warn
+          retention-days: 14
