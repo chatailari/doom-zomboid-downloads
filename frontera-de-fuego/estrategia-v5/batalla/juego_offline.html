@@ -1,0 +1,461 @@
+<!doctype html>
+<html lang="es-CL"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Frontera de Fuego · Batalla experimental</title>
+<style>
+#atlas{border:1px solid #7b795e;padding:8px;margin:6px 0;background:#202f28;font-size:12px}#atlas summary{cursor:pointer;color:#f5c884}#atlas select{max-width:100%;font:inherit;color:#fff;background:#243b30}#historySources{overflow-wrap:anywhere}
+
+*{box-sizing:border-box}body{margin:0;background:#101c18;color:#f5e5c7;font:16px system-ui,sans-serif}main{max-width:1100px;margin:auto;padding:10px}h1{font: bold clamp(18px,3vw,30px) Georgia;margin:4px 0}p{margin:4px 0 8px;font-size:13px}button,a{font:inherit;color:#fff}button{background:#203a2d;border:1px solid #b99860;border-radius:9px;min-height:44px;padding:7px 13px;touch-action:none;user-select:none}button:active{background:#73603b}a{color:#f5c884}#view{position:relative;background:#182720;aspect-ratio:16/9;max-height:60svh;overflow:hidden}canvas{display:block;width:100%;height:100%;touch-action:none}#hud{position:absolute;top:8px;left:8px;background:#101b16d9;padding:6px 10px;border-radius:6px;pointer-events:none;font-size:13px}#end{position:absolute;inset:0;display:grid;place-content:center;text-align:center;background:#0d1714da;gap:10px}#end[hidden]{display:none}#controls{display:flex;justify-content:space-between;gap:8px;align-items:center;margin-top:6px}#move{display:grid;grid-template-columns:repeat(3,minmax(42px,70px));gap:4px}.right{display:flex;gap:4px;flex-wrap:wrap;justify-content:flex-end}#attack{background:#7c4128;font-weight:bold}header{display:flex;justify-content:space-between;gap:8px;align-items:center;flex-wrap:wrap}#status{font-size:13px;color:#f5c884}@media(orientation:landscape) and (max-height:550px){main{padding:4px 9px}#view{max-height:57svh;aspect-ratio:auto}h1{font-size:18px}p{font-size:11px;margin:2px}button{min-height:36px;padding:4px 8px;font-size:13px}#move{grid-template-columns:repeat(3,44px)}}
+</style></head><body><main><header><h1>FRONTERA DE FUEGO · BATALLA</h1><span>Modo independiente</span></header><p>Escenario ficticio de entrenamiento · 2.5D experimental · Sin cambios en la partida de campaña.</p>
+<div><button id="mapuche">Bando mapuche</button> <button id="espanol">Bando español</button> <button id="pause">Comenzar</button> <span id="status"></span></div>
+<details id="atlas"><summary>Archivo histórico · 1541–1598</summary><label>Hecho histórico <select id="episode"></select></label><p id="historyText"></p><p id="historyLimits"></p><p id="historySources"></p><button id="loadScene">Cargar escenario interpretativo</button> <button id="loadLab">Volver al laboratorio</button><p>Cada escenario es una interpretación lúdica, no un mapa histórico georreferenciado. Equipamiento y vestimenta siguen siendo genéricos.</p></details><div id="view"><canvas id="screen" width="480" height="270" aria-label="Vista en primera persona"></canvas><div id="hud"></div><div id="end" hidden><strong id="result"></strong><button id="retry">Reintentar</button></div></div>
+<div id="controls"><div id="move"><span></span><button data-key="forward">▲</button><span></span><button data-key="left">◀</button><button data-key="back">▼</button><button data-key="right">▶</button></div><div class="right"><button data-key="turnleft">Girar ◀</button><button data-key="turnright">Girar ▶</button><button id="attack" data-key="attack">ATACAR</button></div></div>
+<p>Desliza la vista para girar. En PC: WASD, flechas y espacio. Elimina a los rivales para ganar.</p></main>
+<script>
+function createBattle(side="mapuche") {
+  if (!["mapuche","espanol"].includes(side)) throw new Error("bando inválido");
+  return {map:["##############","#............#","#..##........#","#............#","#.......##...#","#............#","#...##.......#","#............#","#.........#..#","#............#","##############"],side,x:2.5,y:3.5,a:0,hp:100,cool:0,status:"playing",time:0,units:[{x:3.5,y:5.5,team:"ally",hp:100,cool:0},{x:10.5,y:3.5,team:"enemy",hp:60,cool:0},{x:11.5,y:5.5,team:"enemy",hp:60,cool:0},{x:9.5,y:8.5,team:"enemy",hp:60,cool:0}]};
+}
+function blocked(s,x,y){return s.map[Math.floor(y)]?.[Math.floor(x)]!=="."}
+function move(s,u,dx,dy){const r=.22;const clear=(x,y)=>[-r,r].every(i=>[-r,r].every(j=>!blocked(s,x+i,y+j)));if(clear(u.x+dx,u.y))u.x+=dx;if(clear(u.x,u.y+dy))u.y+=dy;}
+function angle(a){return Math.atan2(Math.sin(a),Math.cos(a))}
+function visible(s,x,y,tx,ty){const d=Math.hypot(tx-x,ty-y),n=Math.ceil(d/.12);for(let i=1;i<n;i++)if(blocked(s,x+(tx-x)*i/n,y+(ty-y)*i/n))return false;return true}
+function nextWaypoint(s,u,t){const sx=Math.floor(u.x),sy=Math.floor(u.y),tx=Math.floor(t.x),ty=Math.floor(t.y);if(sx===tx&&sy===ty)return t;const key=(x,y)=>x+','+y;const queue=[[sx,sy,null]],seen=new Set([key(sx,sy)]);for(let i=0;i<queue.length;i++){const [x,y,first]=queue[i];for(const [dx,dy] of [[1,0],[-1,0],[0,1],[0,-1]]){const nx=x+dx,ny=y+dy,k=key(nx,ny);if(seen.has(k)||blocked(s,nx+.5,ny+.5))continue;const p=first||{x:nx+.5,y:ny+.5};if(nx===tx&&ny===ty)return p;seen.add(k);queue.push([nx,ny,p]);}}return null;}
+function attack(s){if(s.status!=="playing"||s.cool>0)return false;s.cool=.5;let best=null,dist=Infinity;for(const u of s.units){if(u.team!=="enemy"||u.hp<=0)continue;const d=Math.hypot(u.x-s.x,u.y-s.y);if(d<=6&&Math.abs(angle(Math.atan2(u.y-s.y,u.x-s.x)-s.a))<.14&&d<dist&&visible(s,s.x,s.y,u.x,u.y)){best=u;dist=d}}if(best)best.hp=Math.max(0,best.hp-30);if(s.units.every(u=>u.team!=="enemy"||u.hp===0))s.status="won";return !!best}
+function step(s,input={},dt=0){if(s.status!=="playing")return;s.time+=dt=Math.max(0,Math.min(.05,Number(dt)||0));s.cool=Math.max(0,s.cool-dt);s.a=angle(s.a+Math.max(-1,Math.min(1,input.turn||0))*2.4*dt+(Number.isFinite(input.look)?Math.max(-.35,Math.min(.35,input.look)):0));const f=Math.max(-1,Math.min(1,input.forward||0)),r=Math.max(-1,Math.min(1,input.strafe||0)),norm=Math.max(1,Math.hypot(f,r));move(s,s,(Math.cos(s.a)*f-Math.sin(s.a)*r)*2.7*dt/norm,(Math.sin(s.a)*f+Math.cos(s.a)*r)*2.7*dt/norm);if(input.attack)attack(s);if(s.status!=="playing")return;
+  for(const u of s.units){if(u.hp<=0)continue;u.cool=Math.max(0,u.cool-dt);const candidates=u.team==="enemy"?[s,...s.units.filter(v=>v.team==="ally"&&v.hp>0)]:s.units.filter(v=>v.team==="enemy"&&v.hp>0);const target=candidates.sort((a,b)=>Math.hypot(a.x-u.x,a.y-u.y)-Math.hypot(b.x-u.x,b.y-u.y))[0];if(!target)continue;const d=Math.hypot(target.x-u.x,target.y-u.y),los=visible(s,u.x,u.y,target.x,target.y);if(d>1.6||!los){const p=los?target:nextWaypoint(s,u,target);if(!p)continue;const dx=p.x-u.x,dy=p.y-u.y,n=Math.hypot(dx,dy);if(n>.001){const speed=u.team==="ally"?1.1:.85,travel=Math.min(n,speed*dt);move(s,u,dx/n*travel,dy/n*travel)}}else if(u.cool===0){target.hp=Math.max(0,target.hp-(u.team==="ally"?12:8));u.cool=1.1}}
+  if(s.hp===0)s.status="lost";else if(s.units.every(u=>u.team!=="enemy"||u.hp===0))s.status="won";
+}
+
+const HISTORICAL_ATLAS={
+  "schema": 1,
+  "status": "historical_context_not_georeferenced",
+  "reviewed": "2026-12-04",
+  "sources": {
+    "santiago": "https://www.memoriachilena.gob.cl/602/w3-article-634.html",
+    "urban": "https://www.memoriachilena.gob.cl/602/w3-article-808.html",
+    "tucapel": "https://www.memoriachilena.gob.cl/602/w3-article-95492.html",
+    "mariguenu": "https://www.memoriachilena.gob.cl/602/w3-article-95491.html",
+    "arauco": "https://www.memoriachilena.gob.cl/602/w3-article-691.html",
+    "mataquito": "https://www.memoriachilena.gob.cl/602/w3-article-95496.html",
+    "lautaro": "https://www.memoriachilena.gob.cl/602/w3-article-721.html",
+    "textil": "https://www.memoriachilena.gob.cl/602/w3-article-718.html",
+    "indumentaria": "https://www.memoriachilena.gob.cl/602/w3-article-95489.html",
+    "ejercito": "https://www.memoriachilena.gob.cl/602/w3-article-92258.html",
+    "armas": "https://www.museodetalca.gob.cl/colecciones/armas-de-la-conquista-espanola",
+    "geo": "https://www.ons.ide.cl/index.php/productos-y-servicios/herramientas/geoportal-de-chile"
+  },
+  "events": [
+    {
+      "id": "santiago",
+      "title": "Santiago del Nuevo Extremo",
+      "date": "1541-09-11",
+      "precision": "day",
+      "place": "Valle del Mapocho, junto al cerro Huelén",
+      "fact": "El asentamiento fundado en febrero de 1541 sufrió un ataque dirigido por Michimalonco.",
+      "groups": [
+        "Poblaciones indígenas de Chile central",
+        "Hueste española y aliados indígenas"
+      ],
+      "refs": [
+        "santiago",
+        "urban"
+      ],
+      "mapStatus": "pending",
+      "uncertainty": "Sin plano de la batalla validado; no equiparar automáticamente a las comunidades del centro con las coaliciones reche-mapuche del sur."
+    },
+    {
+      "id": "tucapel",
+      "title": "Tucapel",
+      "date": "1553-12",
+      "precision": "month",
+      "place": "Zona de Tucapel, actual provincia de Arauco",
+      "fact": "Una alianza reche-mapuche liderada por Lautaro venció a la hueste de Pedro de Valdivia.",
+      "groups": [
+        "Alianza reche-mapuche",
+        "Hueste española y aliados indígenas"
+      ],
+      "refs": [
+        "tucapel",
+        "lautaro"
+      ],
+      "mapStatus": "pending",
+      "uncertainty": "La fecha diaria y el perímetro del escenario requieren contrastación adicional; no reutilizar planos posteriores del fuerte como si fueran de 1553."
+    },
+    {
+      "id": "mariguenu",
+      "title": "Marigüeñu",
+      "date": "1554-02",
+      "precision": "month",
+      "place": "Al sur de Concepción",
+      "fact": "Lautaro obtuvo una nueva victoria frente al contingente de Francisco de Villagra.",
+      "groups": [
+        "Alianza reche-mapuche",
+        "Hueste española y aliados indígenas"
+      ],
+      "refs": [
+        "mariguenu",
+        "arauco"
+      ],
+      "mapStatus": "pending",
+      "uncertainty": "La ficha específica da 26 de febrero; otra cronología de Memoria Chilena señala 28. No fijar día sin reconciliar fuentes."
+    },
+    {
+      "id": "mataquito",
+      "title": "Mataquito",
+      "date": "1557-04",
+      "precision": "month",
+      "place": "Entorno del río Mataquito, actual Región del Maule",
+      "fact": "Lautaro murió durante su campaña hacia Chile central.",
+      "groups": [
+        "Coalición de Lautaro y apoyos locales variables",
+        "Hueste española y aliados indígenas"
+      ],
+      "refs": [
+        "mataquito",
+        "lautaro"
+      ],
+      "mapStatus": "pending",
+      "uncertainty": "Memoria Chilena indica 29 de abril en su cronología y cita el 30 en otra ficha; ubicación precisa y forma del campamento no certificadas."
+    },
+    {
+      "id": "curalaba",
+      "title": "Curalaba",
+      "date": "1598",
+      "precision": "year",
+      "place": "Sur del Biobío, territorio de la frontera colonial",
+      "fact": "La derrota española y muerte del gobernador Martín García Óñez de Loyola precedieron al gran levantamiento de 1598.",
+      "groups": [
+        "Coaliciones mapuche",
+        "Fuerzas españolas y aliados indígenas"
+      ],
+      "refs": [
+        "arauco",
+        "ejercito"
+      ],
+      "mapStatus": "pending",
+      "uncertainty": "Día exacto, extensión del escenario y paisaje histórico pendientes de contrastación."
+    }
+  ],
+  "materialCulture": {
+    "spanish": {
+      "documented": [
+        "arcabuz",
+        "lanza",
+        "espada",
+        "protecciones metálicas"
+      ],
+      "refs": [
+        "armas"
+      ],
+      "limit": "Categorías generales de época; cada modelo debe tener fecha, procedencia y evidencia de uso local. Un ejemplar del siglo XVIII no prueba el equipo de 1553."
+    },
+    "mapuche": {
+      "documented": [
+        "tradición textil de origen precolombino"
+      ],
+      "refs": [
+        "textil",
+        "indumentaria"
+      ],
+      "limit": "No extrapolar automáticamente fotografías del siglo XIX, joyería posterior ni prendas modernas al siglo XVI. Armas concretas y vestuario de cada episodio pendientes de fuente específica."
+    }
+  },
+  "geography": {
+    "refs": [
+      "geo",
+      "urban"
+    ],
+    "rule": "Relieve e hidrografía actuales como base; reconstruir cauces y asentamientos históricos por separado. Sin coordenadas exactas, DEM, licencia y control histórico no se declara mapa real."
+  },
+  "simulation": {
+    "terrain": "fictional_grid",
+    "equipment": "generic_placeholder",
+    "climate": "unknown",
+    "units": "fictional",
+    "outcome": "alternative_gameplay",
+    "historicalReplay": false
+  }
+};
+
+const HISTORICAL_SCENARIOS=[
+  {
+    "id": "santiago",
+    "land": "Valle del Mapocho · cerro Huelén",
+    "source": "https://www.memoriachilena.gob.cl/602/w3-article-94069.html",
+    "palette": [
+      "#879ba3",
+      "#c4ad7c",
+      "#9a855f",
+      "#5f5036"
+    ],
+    "kind": "asentamiento inicial y valle",
+    "blocks": [
+      [
+        4,
+        2
+      ],
+      [
+        5,
+        2
+      ],
+      [
+        4,
+        3
+      ],
+      [
+        5,
+        3
+      ],
+      [
+        8,
+        5
+      ],
+      [
+        9,
+        5
+      ],
+      [
+        8,
+        6
+      ],
+      [
+        9,
+        6
+      ]
+    ]
+  },
+  {
+    "id": "tucapel",
+    "land": "Arauco · entorno de Tucapel",
+    "source": "https://www.memoriachilena.gob.cl/602/w3-article-808.html",
+    "palette": [
+      "#6b8790",
+      "#b8bd9b",
+      "#526848",
+      "#33432e"
+    ],
+    "kind": "entorno boscoso interpretativo",
+    "blocks": [
+      [
+        4,
+        2
+      ],
+      [
+        5,
+        2
+      ],
+      [
+        7,
+        4
+      ],
+      [
+        7,
+        5
+      ],
+      [
+        4,
+        7
+      ],
+      [
+        5,
+        7
+      ],
+      [
+        10,
+        6
+      ],
+      [
+        10,
+        7
+      ]
+    ]
+  },
+  {
+    "id": "mariguenu",
+    "land": "Llanura de Marigüeñu · sur de Concepción",
+    "source": "https://www.memoriachilena.gob.cl/602/w3-article-95491.html",
+    "palette": [
+      "#6f8999",
+      "#a9b9a5",
+      "#738761",
+      "#40583b"
+    ],
+    "kind": "llanura y relieve costero interpretativo",
+    "blocks": [
+      [
+        4,
+        2
+      ],
+      [
+        5,
+        2
+      ],
+      [
+        6,
+        2
+      ],
+      [
+        7,
+        2
+      ],
+      [
+        8,
+        7
+      ],
+      [
+        9,
+        7
+      ],
+      [
+        10,
+        7
+      ]
+    ]
+  },
+  {
+    "id": "mataquito",
+    "land": "Valle del río Mataquito · Maule",
+    "source": "https://www.memoriachilena.gob.cl/602/w3-article-95496.html",
+    "palette": [
+      "#879ca7",
+      "#d4c1a0",
+      "#888459",
+      "#504b33"
+    ],
+    "kind": "entorno fluvial interpretativo",
+    "blocks": [
+      [
+        4,
+        4
+      ],
+      [
+        5,
+        4
+      ],
+      [
+        6,
+        4
+      ],
+      [
+        7,
+        4
+      ],
+      [
+        7,
+        5
+      ],
+      [
+        7,
+        6
+      ],
+      [
+        9,
+        7
+      ]
+    ]
+  },
+  {
+    "id": "curalaba",
+    "land": "Frontera al sur del Biobío",
+    "source": "https://www.memoriachilena.gob.cl/602/w3-article-92258.html",
+    "palette": [
+      "#687d89",
+      "#9da99a",
+      "#526b4b",
+      "#2f4136"
+    ],
+    "kind": "entorno de frontera interpretativo",
+    "blocks": [
+      [
+        3,
+        2
+      ],
+      [
+        4,
+        2
+      ],
+      [
+        6,
+        4
+      ],
+      [
+        6,
+        5
+      ],
+      [
+        8,
+        6
+      ],
+      [
+        9,
+        6
+      ],
+      [
+        5,
+        8
+      ],
+      [
+        6,
+        8
+      ],
+      [
+        7,
+        8
+      ]
+    ]
+  }
+];
+function scenarioLabels(id){return id==='santiago'?{mapuche:'Poblaciones indígenas de Chile central',espanol:'Hueste española'}:{mapuche:'Coalición reche-mapuche',espanol:'Fuerzas españolas'};}
+function scenarioBattle(side,id){
+ const s=createBattle(side);if(id==='lab'||!id)return s;
+ const spec=HISTORICAL_SCENARIOS.find(x=>x.id===id);if(!spec)throw Error('Escenario desconocido');
+ const grid=Array.from({length:11},(_,y)=>Array.from({length:14},(_,x)=>x===0||y===0||x===13||y===10?'#':'.'));
+ for(const [x,y] of spec.blocks)grid[y][x]='#';
+ s.map=grid.map(row=>row.join(''));s.scenario=id;s.palette=spec.palette.slice();
+ s.reconstruction='schematic_fictional';return s;
+}
+const ASSET_POLICY={
+ sources:{spanish:'https://www.museodetalca.gob.cl/colecciones/armas-de-la-conquista-espanola',textiles:'https://www.memoriachilena.gob.cl/602/w3-article-718.html',dress:'https://www.memoriachilena.gob.cl/602/w3-article-95489.html',military:'https://www.memoriachilena.gob.cl/602/w3-article-92258.html'},
+ referenceCategories:['arcabuz','lanza','espaldar metálico','tradición textil mapuche'],
+ // No category reference establishes an individual object's date or use in an episode.
+ admission:'requires_reviewed_object_record', banned:['uniforme militar moderno','fusil de asalto moderno','rascacielos','automóvil','asfalto moderno'],
+ approvedAssets:[]
+};
+function canUseHistoricalAsset(asset,year,region){
+ if(!asset||!Number.isInteger(year)||typeof region!=='string')return false;
+ return ASSET_POLICY.approvedAssets.some(x=>x.id===asset.id&&x.sha256===asset.sha256&&x.from<=year&&x.to>=year&&x.regions.includes(region)&&x.review==='approved'&&/^https:\/\//.test(x.source)&&x.license);
+}
+
+const canvas=document.getElementById('screen'),ctx=canvas.getContext('2d'),W=canvas.width,H=canvas.height,held=new Map();
+const el=id=>document.getElementById(id);let s=createBattle(),paused=true,last=performance.now(),look=0,drag=null;
+const episode=el('episode');for(const item of HISTORICAL_ATLAS.events){const opt=document.createElement('option');opt.value=item.id;opt.textContent=item.date+' · '+item.title;episode.append(opt);}
+function historyCard(){const item=HISTORICAL_ATLAS.events.find(x=>x.id===episode.value);el('historyText').textContent=item.place+' · '+item.fact+' · '+item.groups.join(' / ');el('historyLimits').textContent='Límites: '+item.uncertainty;el('historySources').textContent='Fuentes: '+item.refs.map(x=>HISTORICAL_ATLAS.sources[x]).join(' · ');}
+episode.onchange=historyCard;historyCard();
+let currentScene="lab";
+function reset(side){s=scenarioBattle(side,currentScene);paused=true;held.clear();look=0;drag=null;el('end').hidden=true;el('pause').textContent='Comenzar';}
+function sceneLabels(){const labels=currentScene==='lab'?{mapuche:'Bando mapuche',espanol:'Bando español'}:scenarioLabels(currentScene);el('mapuche').textContent=labels.mapuche;el('espanol').textContent=labels.espanol;}
+el('loadScene').onclick=()=>{currentScene=episode.value;reset(s.side);sceneLabels();el('atlas').open=false;};el('loadLab').onclick=()=>{currentScene='lab';reset(s.side);sceneLabels();el('atlas').open=false;};
+el('mapuche').onclick=()=>reset('mapuche');el('espanol').onclick=()=>reset('espanol');el('retry').onclick=()=>reset(s.side);
+function pause(){paused=true;held.clear();look=0;drag=null;el('pause').textContent='Continuar'}
+el('pause').onclick=()=>{if(paused){paused=false;el('pause').textContent='Pausa'}else pause()};
+window.addEventListener('blur',pause);document.addEventListener('visibilitychange',()=>{if(document.hidden)pause()});
+const keys={w:'forward',s:'back',a:'left',d:'right',ArrowUp:'forward',ArrowDown:'back',ArrowLeft:'turnleft',ArrowRight:'turnright',' ':'attack'};
+window.addEventListener('keydown',e=>{const k=keys[e.key.length===1?e.key.toLowerCase():e.key];if(k){e.preventDefault();held.set('k'+e.code,k)}});
+window.addEventListener('keyup',e=>held.delete('k'+e.code));
+for(const b of document.querySelectorAll('[data-key]')){b.onpointerdown=e=>{e.preventDefault();b.setPointerCapture(e.pointerId);held.set(e.pointerId,b.dataset.key)};for(const n of ['pointerup','pointercancel','lostpointercapture'])b.addEventListener(n,e=>held.delete(e.pointerId))}
+canvas.onpointerdown=e=>{if(drag)return;canvas.setPointerCapture(e.pointerId);drag={id:e.pointerId,x:e.clientX}};
+canvas.onpointermove=e=>{if(drag?.id===e.pointerId){look=Math.max(-.35,Math.min(.35,look+(e.clientX-drag.x)*.006));drag.x=e.clientX}};
+for(const n of ['pointerup','pointercancel','lostpointercapture'])canvas.addEventListener(n,e=>{if(drag?.id===e.pointerId)drag=null});
+const depth=new Float32Array(W),fov=1.05;
+function rayDistance(ra){const dx=Math.cos(ra),dy=Math.sin(ra),ix=Math.floor(s.x),iy=Math.floor(s.y),sx=dx<0?-1:1,sy=dy<0?-1:1;let x=ix,y=iy,tx=Math.abs(dx)<1e-9?Infinity:((sx>0?x+1:x)-s.x)/dx,ty=Math.abs(dy)<1e-9?Infinity:((sy>0?y+1:y)-s.y)/dy;const ax=1/Math.max(Math.abs(dx),1e-9),ay=1/Math.max(Math.abs(dy),1e-9);for(let i=0;i<64;i++){let d;if(tx<ty){d=tx;tx+=ax;x+=sx}else{d=ty;ty+=ay;y+=sy}if(blocked(s,x+.5,y+.5))return d}return 18}
+function draw(){
+ const sky=ctx.createLinearGradient(0,0,0,H/2);sky.addColorStop(0,s.palette?.[0]||'#677e87');sky.addColorStop(1,s.palette?.[1]||'#d0ae7b');ctx.fillStyle=sky;ctx.fillRect(0,0,W,H/2);
+ ctx.fillStyle='#52605b';ctx.beginPath();ctx.moveTo(0,H/2);for(let i=0;i<=W;i+=16)ctx.lineTo(i,H/2-10-28*Math.abs(Math.sin(i*.012+s.a*2)));ctx.lineTo(W,H/2);ctx.fill();
+ const floor=ctx.createLinearGradient(0,H/2,0,H);floor.addColorStop(0,s.palette?.[2]||'#616647');floor.addColorStop(1,s.palette?.[3]||'#302b20');ctx.fillStyle=floor;ctx.fillRect(0,H/2,W,H/2);
+ for(let x=0;x<W;x++){const ra=s.a+Math.atan((2*x/W-1)*Math.tan(fov/2));const d=rayDistance(ra);const z=Math.max(.04,d*Math.cos(ra-s.a));depth[x]=z;const h=Math.min(H*3,H/z),v=Math.max(34,Math.round(138-z*10));ctx.fillStyle='rgb('+v+','+Math.round(v*.78)+','+Math.round(v*.52)+')';ctx.fillRect(x,(H-h)/2,1,h);}
+ const units=s.units.filter(u=>u.hp>0).map(u=>({u,z:(u.x-s.x)*Math.cos(s.a)+(u.y-s.y)*Math.sin(s.a),r:-(u.x-s.x)*Math.sin(s.a)+(u.y-s.y)*Math.cos(s.a)})).filter(v=>v.z>.18).sort((a,b)=>b.z-a.z);
+ for(const {u,z,r} of units){const x=W/2+r/z*W/(2*Math.tan(fov/2)),h=Math.min(H*1.5,H*.8/z),w=h*.36;const allied=u.team==='ally',mapuche=allied?s.side==='mapuche':s.side!=='mapuche';for(let col=Math.max(0,Math.floor(x-w/2));col<Math.min(W,Math.ceil(x+w/2));col++){if(z>=depth[col])continue;const q=(col-x)/(w/2);ctx.fillStyle=mapuche?'#b59046':'#9d3e35';ctx.fillRect(col,H/2-h*.12,1,h*.48);ctx.fillStyle='#d4af8c';if(Math.abs(q)<.48)ctx.fillRect(col,H/2-h*.33,1,h*.21);ctx.fillStyle='#342c23';if(Math.abs(q)>.18&&Math.abs(q)<.75)ctx.fillRect(col,H/2+h*.36,1,h*.25);}if(x>=0&&x<W&&z<depth[Math.floor(x)]){ctx.fillStyle=allied?'#83c98a':'#f6c36e';ctx.font='bold 9px system-ui';ctx.textAlign='center';ctx.fillText(allied?'ALIADO':'RIVAL',x,H/2-h*.43);}}
+ ctx.strokeStyle='#fff3';ctx.beginPath();ctx.moveTo(W/2-8,H/2);ctx.lineTo(W/2+8,H/2);ctx.moveTo(W/2,H/2-8);ctx.lineTo(W/2,H/2+8);ctx.stroke();
+ el('hud').textContent='Salud '+Math.ceil(s.hp)+' · Rivales '+s.units.filter(u=>u.team==='enemy'&&u.hp>0).length;el('status').textContent=(currentScene==='lab'?'Laboratorio':HISTORICAL_ATLAS.events.find(x=>x.id===currentScene).title+' · interpretación')+' · '+(currentScene==='lab'?(s.side==='mapuche'?'Mapuche':'Español'):scenarioLabels(currentScene)[s.side])+(paused?' · Pausa':'');if(s.status!=='playing'){el('result').textContent=s.status==='won'?'Victoria':'Derrota';el('end').hidden=false}
+}
+function frame(now){const dt=Math.min(.05,(now-last)/1000);last=now;const pressed=new Set(held.values());if(!paused){step(s,{forward:+pressed.has('forward')-+pressed.has('back'),strafe:+pressed.has('right')-+pressed.has('left'),turn:+pressed.has('turnright')-+pressed.has('turnleft'),look,attack:pressed.has('attack')},dt);look=0}draw();requestAnimationFrame(frame)}requestAnimationFrame(frame);
+</script></body></html>

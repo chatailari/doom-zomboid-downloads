@@ -1,0 +1,7 @@
+const test=require('node:test'),assert=require('node:assert/strict'),{sampleTerrain,walk,makePopulation,animatePopulation}=require('./terrain_core.js');
+const t={n:3,vertices:Array.from({length:9},(_,i)=>[(i%3)*200,Math.floor(i/3)*2,Math.floor(i/3)*200]).flat()};
+test('height in metres',()=>{assert.equal(sampleTerrain(t,100,100),1);assert.equal(sampleTerrain(t,-1,1),null)});
+test('movement and eye height',()=>{const s={x:200,z:200,y:3.7,yaw:0};walk(t,s,1,0,.05);assert.ok(s.z<200);assert.ok(Math.abs(s.y-(sampleTerrain(t,s.x,s.z)+1.7))<1e-9)});
+test('diagonal triangle interpolation',()=>{const q={n:2,vertices:[0,0,0,1,0,0,0,0,1,1,10,1]};assert.equal(sampleTerrain(q,.25,.25),0);assert.equal(sampleTerrain(q,.75,.75),5)});
+test('no unmeasured species or mixed measurement',()=>{const pop=makePopulation(t,{plants:['tree','unknown'],animals:['animal','wrong']},[{id:'tree',measure:'tree_height',stat:'maximum',value:10},{id:'animal',measure:'shoulder_height',stat:'maximum_reported',value:.4},{id:'wrong',measure:'length_unspecified',stat:'mean',value:3}]);assert.ok(pop.some(x=>x.kind==='plant'));assert.ok(pop.some(x=>x.kind==='animal'));assert.ok(pop.every(x=>['tree','animal'].includes(x.id)&&x.provisional));const a=pop.find(x=>x.kind==='animal');assert.equal(a.scale,.4);animatePopulation(t,pop,5);assert.ok(a.x!==a.baseX||a.z!==a.baseZ)});
+test('deterministic population',()=>{const p={plants:['tree'],animals:[]},m=[{id:'tree',measure:'tree_height',stat:'maximum',value:10}];assert.deepEqual(makePopulation(t,p,m),makePopulation(t,p,m))});

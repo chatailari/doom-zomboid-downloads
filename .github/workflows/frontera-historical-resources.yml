@@ -1,0 +1,30 @@
+name: Frontera historical reference acquisition
+on:
+  push:
+    branches: [feature/frontera-batalla-v06]
+    paths: ['frontera-de-fuego/historical-resources/**','.github/workflows/frontera-historical-resources.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  acquire:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install geospatial tools
+        run: pip install rasterio==1.4.3 numpy==2.2.6 Pillow==11.3.0
+      - name: Retrieve public datasets and create terrain heightmaps
+        run: python frontera-de-fuego/historical-resources/acquire.py "$RUNNER_TEMP/frontera-references"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: frontera-historical-references
+          path: ${{ runner.temp }}/frontera-references/
+          if-no-files-found: error
+          retention-days: 30
