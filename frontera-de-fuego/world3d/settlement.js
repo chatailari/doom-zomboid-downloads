@@ -13,7 +13,7 @@ function createSettlement(t,m){
   const px=x,pz=z+5,cropY=settlementHeight(t,px,pz);
   const samples=[cropY,...[-2,2].flatMap(a=>[-2,2].map(b=>settlementHeight(t,px+a,pz+b)))];
   if(samples.every(v=>v!==null)&&Math.max(...samples)-Math.min(...samples)<1.8&&!m.structures.some(b=>Math.abs(px-b.x)<b.w/2+2.4&&Math.abs(pz-b.z)<b.d/2+2.4)){
-    plots.push({id:culture+'_plot',culture,x:px,z:pz,y:cropY,w:4,d:4,kind:culture==='spanish'?'cereal_proxy':'maize_proxy',growth:.65,harvested:false,historicalCertified:false});
+    plots.push({id:culture+'_plot',culture,x:px,z:pz,y:cropY,altitude:(t.originElevation??0)+cropY,w:4,d:4,kind:culture==='spanish'?'cereal_proxy':'maize_proxy',growth:.65,harvested:false,historicalCertified:false});
   }
  }
  return (typeof module!=='undefined'?require('./subsistence.js').initSubsistence:initSubsistence)({people,plots,historicalCertified:false},t.id);

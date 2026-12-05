@@ -34,7 +34,8 @@ function sowCrop(s,player,id){
 }
 function nextFarmDay(s,shelter){
  s.day++;
- for(const p of s.plots)if(!p.harvested)p.growth=Math.min(1,p.growth+subsistenceSeason(s).growth/CROP_CATALOG[p.crop].days);
+ const c=subsistenceSeason(s),frost=typeof module!=='undefined'?require('./seasonal_landscape.js').frostGrowthFactor:frostGrowthFactor;
+ for(const p of s.plots)if(!p.harvested)p.growth=Math.min(1,p.growth+c.growth*frost(c,p.altitude??0)/CROP_CATALOG[p.crop].days);
  s.hunt.cooldown=Math.max(0,s.hunt.cooldown-1);s.hunt.available=s.hunt.cooldown===0;
  (typeof module!=='undefined'?require('./survival.js').survivalTurn:survivalTurn)(s,subsistenceSeason(s),shelter);
 }

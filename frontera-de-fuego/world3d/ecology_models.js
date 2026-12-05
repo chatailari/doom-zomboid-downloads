@@ -12,16 +12,17 @@ function modelBranch(out,a,b,r0,r1,color,n=5){
  for(let i=0;i<n;i++){const aa=p(a,r0,i),ab=p(a,r0,i+1),ba=p(b,r1,i),bb=p(b,r1,i+1);modelTriangle(out,aa,ba,bb,color);modelTriangle(out,aa,bb,ab,color)}
 }
 const treeStyles={quillay:{spread:.32,crown:.30,color:[.35,.48,.23],trunk:[.40,.32,.23]},peumo:{spread:.25,crown:.34,color:[.18,.39,.22],trunk:[.42,.34,.25]},lingue:{spread:.27,crown:.27,color:[.24,.43,.18],trunk:[.31,.27,.23]},araucaria:{spread:.20,crown:.16,color:[.16,.34,.20],trunk:[.42,.32,.22]}};
-function plantMesh(p,time,wind,detail=true){
+function plantMesh(p,time,wind,detail=true,season=null){
  const out=[],s=treeStyles[p.id];if(!s||p.measure!=='tree_height'||!(p.scale>0))return out;
+ const leaf=season?(typeof module!=='undefined'?require('./seasonal_landscape.js').seasonalLeafColor:seasonalLeafColor)(s.color,season):s.color;
  const h=p.scale,x=p.x,y=p.y,z=p.z,sway=Math.sin(time*1.5+p.phase)*h*.012*wind,base=[x,y,z];
  const stem=[x+sway*.4,y+h*(p.id==='araucaria'?.86:.68),z];modelBranch(out,base,stem,h*.025,h*.009,s.trunk,detail?6:4);
  if(p.id==='araucaria'){
-  for(const f of [.53,.70,.84]){const r=h*s.spread*(1-(f-.53));modelOval(out,x+sway*f,y+h*f,z,r,h*.045,r,s.color,detail?8:5,3)}
-  modelOval(out,x+sway,y+h*.92,z,h*.16,h*.08,h*.16,s.color,detail?8:5,3);
+  for(const f of [.53,.70,.84]){const r=h*s.spread*(1-(f-.53));modelOval(out,x+sway*f,y+h*f,z,r,h*.045,r,leaf,detail?8:5,3)}
+  modelOval(out,x+sway,y+h*.92,z,h*.16,h*.08,h*.16,leaf,detail?8:5,3);
  }else{
   const count=detail?4:1;
-  for(let i=0;i<count;i++){const a=i*Math.PI*2/count+p.phase,ox=count===1?0:Math.cos(a)*h*s.spread*.48,oz=count===1?0:Math.sin(a)*h*s.spread*.48,cy=y+h*(.73+.04*(i%2)),center=[x+ox+sway,cy,z+oz];if(detail)modelBranch(out,[x,y+h*.47,z],center,h*.012,h*.004,s.trunk);const ry=h*(1-(cy-y)/h),rx=h*s.spread*(count===1?1:.62);modelOval(out,...center,rx,ry,rx*.92,s.color,detail?6:5,detail?4:3)}
+  for(let i=0;i<count;i++){const a=i*Math.PI*2/count+p.phase,ox=count===1?0:Math.cos(a)*h*s.spread*.48,oz=count===1?0:Math.sin(a)*h*s.spread*.48,cy=y+h*(.73+.04*(i%2)),center=[x+ox+sway,cy,z+oz];if(detail)modelBranch(out,[x,y+h*.47,z],center,h*.012,h*.004,s.trunk);const ry=h*(1-(cy-y)/h),rx=h*s.spread*(count===1?1:.62);modelOval(out,...center,rx,ry,rx*.92,leaf,detail?6:5,detail?4:3)}
  }
  return out;
 }
@@ -43,10 +44,10 @@ function animalMesh(p,time,detail=true){
  }else{return out}
  for(let i=0;i<local.length;i+=6)out.push(...transform(local.slice(i,i+3)),...local.slice(i+3,i+6));return out;
 }
-function ecologyGeometry(items,state,time,wind,quality='low'){
+function ecologyGeometry(items,state,time,wind,quality='low',season=null){
  const out=[],limit=quality==='high'?180000:90000;
  const ordered=items.map(p=>({p,d:Math.hypot(p.x-state.x,p.z-state.z)})).filter(x=>x.d<=220).sort((a,b)=>a.d-b.d);
- for(const {p,d} of ordered){const detail=d<(quality==='high'?85:45),v=p.kind==='plant'?plantMesh(p,time,wind,detail):animalMesh(p,time,detail);if(out.length+v.length>limit*6)break;for(const x of v)out.push(x)}
+ for(const {p,d} of ordered){const detail=d<(quality==='high'?85:45),v=p.kind==='plant'?plantMesh(p,time,wind,detail,season):animalMesh(p,time,detail);if(out.length+v.length>limit*6)break;for(const x of v)out.push(x)}
  return out;
 }
 if(typeof module!=='undefined')module.exports={plantMesh,animalMesh,ecologyGeometry};

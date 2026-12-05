@@ -43,6 +43,9 @@ with sync_playwright() as p:
     page.locator('#survivalMenu').click()
     for _ in range(9):page.locator('#farmDay').click()
     page.wait_for_function("document.querySelector('#hud').textContent.includes('Octubre')")
+    assert 'Primavera' in page.locator('#gl').get_attribute('data-surface-key')
+    assert page.locator('#gl').get_attribute('data-snow')=='false'
+    assert page.evaluate("()=>{const c=seasonalConditions('santiago',90);return c.season==='Invierno'&&localClimate(c,500,3,'rain').snow===false}")
     page.locator('#interact').click()
     assert page.locator('#gl').get_attribute('data-mission-progress')=='0'
     # Walk north to the first fictional checkpoint, testing real input.
