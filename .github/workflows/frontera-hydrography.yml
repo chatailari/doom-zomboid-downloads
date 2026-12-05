@@ -1,0 +1,36 @@
+name: Frontera official hydrography research
+on:
+  push:
+    branches: [feature/frontera-batalla-v06]
+    paths: ['frontera-de-fuego/world3d/acquire_hydro.py','.github/workflows/frontera-hydrography.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  acquire:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/download-artifact@v4
+        with:
+          name: frontera-metric-terrain-OBJ
+          run-id: '47428128952'
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/terrain-meshes
+      - run: pip install shapely==2.1.1 pyproj==3.7.1
+      - name: Query official hydrography and align to terrain
+        run: python frontera-de-fuego/world3d/acquire_hydro.py "$RUNNER_TEMP/terrain-meshes" "$RUNNER_TEMP/hydro"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: frontera-hydrography-summary
+          path: ${{ runner.temp }}/hydro/summary.json
+          if-no-files-found: warn
+          retention-days: 30
