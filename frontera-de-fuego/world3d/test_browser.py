@@ -32,7 +32,8 @@ with sync_playwright() as p:
     assert page.locator('#gl').get_attribute('data-mission-status')=='active','no mission area in Santiago'
     assert int(page.locator('#gl').get_attribute('data-architecture-count'))>=2
     assert 'Casa española temprana' in page.locator('#missionHud').inner_text()
-    assert page.evaluate("()=>{const b=mission.structures.find(b=>b.kind==='casa');return !!b&&!architectureBlocked(b,b.x,b.z)&&architectureBlocked(b,b.x-b.w/2,b.z)}")
+    assert page.evaluate("()=>{const m=createMission(WORLD.terrains.find(t=>t.id==='santiago'),WORLD.atlas);const b=m.structures.find(b=>b.kind==='casa');return !!b&&!architectureBlocked(b,b.x,b.z)&&architectureBlocked(b,b.x-b.w/2,b.z)}")
+    assert int(page.locator('#gl').get_attribute('data-residents'))>=1
     page.locator('#interact').click()
     assert page.locator('#gl').get_attribute('data-mission-progress')=='0'
     # Walk north to the first fictional checkpoint, testing real input.

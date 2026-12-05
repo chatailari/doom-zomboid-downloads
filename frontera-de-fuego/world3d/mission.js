@@ -16,7 +16,8 @@ function createMission(t,atlas){
  const at=(dx,dz)=>{const x=origin.x+dx,z=origin.z+dz;return {x,z,y:missionHeight(t,x,z)}};
  const structures=(typeof module!=='undefined'?require('./architecture.js').architectureLayout:architectureLayout)(t,origin);
  const points=[{...at(0,-5),id:'guide',type:'person',label:'Guía del escenario',text:'Exploración ficticia. '+e.fact},{...at(0,-12),id:'context',type:'marker',label:'Contexto histórico',text:e.place+' · '+e.date+' · '+e.uncertainty},{...at(0,-19),id:'finish',type:'marker',label:'Punto de retorno',text:'Recorrido completado. Este terreno moderno no reproduce la ubicación histórica exacta.'}];
- return {status:'active',origin,event:e,points,structures,next:0,message:'Acércate al guía y pulsa INTERACTUAR.',historicalCertified:false};
+ const m={status:'active',origin,event:e,points,structures,next:0,message:'Acércate al guía y pulsa INTERACTUAR.',historicalCertified:false};
+ m.settlement=(typeof module!=='undefined'?require('./settlement.js').createSettlement:createSettlement)(t,m);return m;
 }
 function missionAction(m,player){
  if(m.status!=='active')return false;
